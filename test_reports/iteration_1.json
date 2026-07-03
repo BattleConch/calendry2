@@ -1,0 +1,26 @@
+{
+  "summary": "First-finish smoke test for Calendry: backend auth endpoints and core frontend flows (login, tabs/views, event/task/note creation, logout) verified end-to-end against the public REACT_APP_BACKEND_URL. All flows functional.",
+  "tested_scope": ["backend", "frontend", "auth", "integration"],
+  "passed": [
+    "POST /api/auth/login admin -> 200 with user+token",
+    "POST /api/auth/login wrong password -> 401",
+    "GET /api/auth/me with Bearer -> 200 returns user",
+    "GET /api/auth/me without token -> 401",
+    "POST /api/auth/logout -> 200 {ok:true}",
+    "POST /api/auth/register new -> 200 with token",
+    "POST /api/auth/register duplicate -> 400 'Email already registered'",
+    "Frontend / (logged out) redirects to /login",
+    "Login form (auth-form/auth-submit) with prefilled admin creds lands on '/' showing brand",
+    "Tabs Calendar/Tasks/Notes and view segments Day/Week/Month all clickable and switch content",
+    "Create dropdown -> create-event opens event-modal; save creates event visible in Upcoming and rendered as chip in Week view (Fri 5:25 AM)",
+    "right-add-task creates a task; task-toggle-<id> toggles completion",
+    "notes-new-button opens note modal; save adds note",
+    "account-menu -> logout-item returns to /login"
+  ],
+  "failed": [],
+  "action_items": [],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "retest_needed": false,
+  "full_testing_deferred": true,
+  "notes": "Event chips do not use a data-testid like 'event-chip-<id>'; verified visually via screenshot instead. Not a blocker for first finish but consider adding testid for deep QA. LocalStorage-per-user persistence not stress-tested (deferred)."
+}

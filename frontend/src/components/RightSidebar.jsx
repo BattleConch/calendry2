@@ -1,0 +1,179 @@
+import React, { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Plus } from "lucide-react";
+import { dayjs } from "@/lib/dates";
+
+const FILTERS = [
+  { id: "pending", label: "Pending" },
+  { id: "completed", label: "Completed" },
+  { id: "all", label: "All" },
+];
+
+export default function RightSidebar({ tasks, notes, onAddTask, onAddNote }) {
+  const [tab, setTab] = useState("tasks");
+  const [filter, setFilter] = useState("pending");
+
+  return (
+    <motion.aside
+      initial={{ x: 60, opacity: 0 }}
+      animate={{ x: 0, opacity: 1 }}
+      exit={{ x: 60, opacity: 0 }}
+      transition={{ type: "spring", stiffness: 260, damping: 30 }}
+      className="w-80 shrink-0 border-l border-ivory-300 bg-ivory-100 flex flex-col p-5 gap-4 overflow-hidden"
+      data-testid="right-sidebar"
+    >
+      <div className="flex items-center gap-5 border-b border-ivory-300 pb-2 relative">
+        {["tasks", "notes"].map((t) => (
+          <button
+            key={t}
+            onClick={() => setTab(t)}
+            data-testid={`right-tab-${t}`}
+            className={`relative pb-2 text-sm font-medium capitalize transition-colors ${
+              tab === t ? "text-clay-700" : "text-clay-500 hover:text-clay-700"
+            }`}
+          >
+            {t}
+            {tab === t && (
+              <motion.span
+                layoutId="right-tab-underline"
+                className="absolute -bottom-[1px] left-0 right-0 h-[2px] bg-clay-700 rounded-full"
+                transition={{ type: "spring", stiffness: 380, damping: 32 }}
+              />
+            )}
+          </button>
+        ))}
+      </div>
+
+      <AnimatePresence mode="wait">
+        {tab === "tasks" ? (
+          <motion.div
+            key="tasks"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.25 }}
+            className="flex-1 flex flex-col overflow-hidden"
+          >
+            <div className="text-xs text-olive-600 font-medium">
+              {tasks.items.filter((x) => !x.completed).length === 0 ? "All done!" : `${tasks.items.filter((x) => !x.completed).length} pending`}
+            </div>
+
+            <div className="flex gap-1 mt-3">
+              {FILTERS.map((f) => (
+                <button
+                  key={f.id}
+                  onClick={() => setFilter(f.id)}
+                  data-testid={`filter-${f.id}`}
+                  className={`px-3 py-1 rounded-full text-xs transition-colors ${
+                    filter === f.id
+                      ? "bg-white border border-ivory-300 text-clay-700"
+                      : "text-clay-500 hover:text-clay-700"
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+
+            <button
+              onClick={onAddTask}
+              data-testid="right-add-task"
+              className="mt-4 rounded-2xl border-2 border-dashed border-ivory-400 text-clay-500 hover:border-clay-500 hover:text-clay-700 px-4 py-3 text-sm flex items-center justify-center gap-2 transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add task
+            </button>
+
+            <div className="mt-4 flex-1 overflow-y-auto space-y-1">
+              {tasks.items
+                .filter((t) => (filter === "all" ? true : filter === "pending" ? !t.completed : t.completed))
+                .sort((a, b) => Number(!!a.completed) - Number(!!b.completed))
+                .map((t) => (
+                  <TaskRow key={t.id} task={t} onToggle={() => tasks.update(t.id, { completed: !t.completed })} />
+                ))}
+              {tasks.items.filter((t) => (filter === "all" ? true : filter === "pending" ? !t.completed : t.completed)).length === 0 && (
+                <div className="text-center text-xs text-clay-400 py-8 italic">
+                  {filter === "pending" ? "No pending tasks" : filter === "completed" ? "Nothing completed yet" : "No tasks"}
+                </div>
+              )}
+            </div>
+          </motion.div>
+        ) : (
+          <motion.div
+            key="notes"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.25 }}
+            className="flex-1 flex flex-col overflow-hidden"
+          >
+            <button
+              onClick={onAddNote}
+              data-testid="right-add-note"
+              className="mt-1 rounded-2xl border-2 border-dashed border-ivory-400 text-clay-500 hover:border-clay-500 hover:text-clay-700 px-4 py-3 text-sm flex items-center justify-center gap-2 transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add note
+            </button>
+            <div className="mt-4 flex-1 overflow-y-auto space-y-2">
+              {notes.items.slice(0, 30).map((n) => (
+                <div
+                  key={n.id}
+                  className="p-3 rounded-2xl border border-ivory-300 bg-white/60 hover:bg-white transition-colors"
+                >
+                  <div className="text-sm font-medium text-clay-700 truncate">{n.title || "Untitled"}</div>
+                  {n.body && <div className="text-xs text-clay-500 line-clamp-2 mt-1">{n.body}</div>}
+                </div>
+              ))}
+              {notes.items.length === 0 && (
+                <div className="text-center text-xs text-clay-400 py-8 italic">No notes yet</div>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.aside>
+  );
+}
+
+function TaskRow({ task, onToggle }) {
+  return (
+    <motion.div
+      layout
+      className="flex items-start gap-3 py-2 group"
+      data-testid={`task-row-${task.id}`}
+    >
+      <button
+        onClick={onToggle}
+        data-testid={`task-toggle-${task.id}`}
+        className={`mt-0.5 w-4 h-4 rounded-md border-2 flex items-center justify-center transition-all
+          ${task.completed ? "bg-olive-500 border-olive-500" : "border-ivory-400 group-hover:border-olive-500"}`}
+      >
+        {task.completed && (
+          <motion.svg
+            initial={{ scale: 0 }}
+            animate={{ scale: 1 }}
+            className="w-3 h-3 text-white"
+            viewBox="0 0 20 20"
+            fill="currentColor"
+          >
+            <path
+              fillRule="evenodd"
+              d="M16.7 5.3a1 1 0 010 1.4l-8 8a1 1 0 01-1.4 0l-4-4a1 1 0 111.4-1.4L8 12.6l7.3-7.3a1 1 0 011.4 0z"
+              clipRule="evenodd"
+            />
+          </motion.svg>
+        )}
+      </button>
+      <div className="min-w-0 flex-1">
+        <div className={`text-sm transition-all ${task.completed ? "line-through text-clay-400" : "text-clay-700"}`}>
+          {task.title}
+        </div>
+        {task.due && (
+          <div className="text-[11px] text-clay-500 mt-0.5">
+            {dayjs(task.due).format("MMM D · h:mm A")}
+          </div>
+        )}
+      </div>
+      {task.tag && <span className="w-1.5 h-1.5 rounded-full mt-2" style={{ background: task.tagColor || "#735E4F" }} />}
+    </motion.div>
+  );
+}

@@ -1,0 +1,70 @@
+import React from "react";
+import { motion } from "framer-motion";
+import { Plus } from "lucide-react";
+import { dayjs } from "@/lib/dates";
+
+export default function NotesPage({ notes, onCreate, onEdit }) {
+  return (
+    <div className="flex-1 overflow-y-auto p-10 max-w-6xl mx-auto w-full">
+      <div className="flex items-end justify-between mb-8">
+        <div>
+          <div className="text-xs uppercase tracking-widest text-clay-500 mb-2">All notes</div>
+          <h1 className="font-serif text-5xl tracking-tight text-clay-700">Notes</h1>
+          <p className="text-clay-500 mt-2 text-sm">{notes.items.length} note{notes.items.length === 1 ? "" : "s"}</p>
+        </div>
+        <button
+          onClick={onCreate}
+          data-testid="notes-new-button"
+          className="rounded-full bg-clay-700 text-ivory-100 px-5 py-2.5 hover:bg-clay-800 transition-colors flex items-center gap-2"
+        >
+          <Plus className="w-4 h-4" /> New note
+        </button>
+      </div>
+
+      {notes.items.length === 0 ? (
+        <div className="text-center text-clay-400 italic py-16">No notes yet. Jot something down.</div>
+      ) : (
+        <motion.div
+          variants={{ show: { transition: { staggerChildren: 0.04 } } }}
+          initial="hidden"
+          animate="show"
+          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"
+        >
+          {notes.items.map((n) => (
+            <motion.button
+              key={n.id}
+              variants={{
+                hidden: { opacity: 0, y: 10 },
+                show: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 300, damping: 24 } },
+              }}
+              whileHover={{ y: -2 }}
+              onClick={() => onEdit(n)}
+              data-testid={`note-card-${n.id}`}
+              className="text-left bg-white border border-ivory-300 rounded-2xl p-5 shadow-[0_1px_0_rgba(74,63,53,0.03),0_10px_30px_-20px_rgba(74,63,53,0.25)] hover:shadow-[0_1px_0_rgba(74,63,53,0.05),0_16px_36px_-20px_rgba(74,63,53,0.3)] transition-all relative overflow-hidden"
+            >
+              <span
+                className="absolute top-0 left-0 h-full w-1"
+                style={{ background: n.color || "#735E4F" }}
+              />
+              <div className="font-serif text-xl text-clay-700 mb-1">{n.title || "Untitled"}</div>
+              {n.body && <div className="text-sm text-clay-500 line-clamp-4 whitespace-pre-line">{n.body}</div>}
+              <div className="flex items-center justify-between mt-4">
+                <div className="text-[11px] uppercase tracking-widest text-clay-400">
+                  {dayjs(n.createdAt).format("MMM D, YYYY")}
+                </div>
+                {n.tag && (
+                  <span
+                    className="text-[10px] px-2 py-0.5 rounded-full"
+                    style={{ background: (n.tag.color || "#735E4F") + "1A", color: n.tag.color || "#735E4F" }}
+                  >
+                    {n.tag.label}
+                  </span>
+                )}
+              </div>
+            </motion.button>
+          ))}
+        </motion.div>
+      )}
+    </div>
+  );
+}

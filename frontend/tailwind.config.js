@@ -1,82 +1,60 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
-    darkMode: ["class"],
-    content: [
-    "./src/**/*.{js,jsx,ts,tsx}",
-    "./public/index.html"
-  ],
+  darkMode: ["class"],
+  content: ["./src/**/*.{js,jsx,ts,tsx}", "./public/index.html"],
   theme: {
     extend: {
-      borderRadius: {
-        lg: 'var(--radius)',
-        md: 'calc(var(--radius) - 2px)',
-        sm: 'calc(var(--radius) - 4px)'
+      fontFamily: {
+        serif: ["Fraunces", "ui-serif", "Georgia", "serif"],
+        sans: ["Outfit", "ui-sans-serif", "system-ui", "sans-serif"],
       },
       colors: {
-        background: 'hsl(var(--background))',
-        foreground: 'hsl(var(--foreground))',
-        card: {
-          DEFAULT: 'hsl(var(--card))',
-          foreground: 'hsl(var(--card-foreground))'
+        ivory: {
+          50: "#FDFBF8",
+          100: "#FAF8F5",
+          200: "#F2EFEB",
+          300: "#EADDD7",
+          400: "#D4C7C1",
         },
-        popover: {
-          DEFAULT: 'hsl(var(--popover))',
-          foreground: 'hsl(var(--popover-foreground))'
+        clay: {
+          400: "#B5A89E",
+          500: "#8A7D71",
+          600: "#735E4F",
+          700: "#4A3F35",
+          800: "#322A23",
         },
-        primary: {
-          DEFAULT: 'hsl(var(--primary))',
-          foreground: 'hsl(var(--primary-foreground))'
+        olive: {
+          500: "#7A8B76",
+          600: "#617A4D",
         },
-        secondary: {
-          DEFAULT: 'hsl(var(--secondary))',
-          foreground: 'hsl(var(--secondary-foreground))'
-        },
-        muted: {
-          DEFAULT: 'hsl(var(--muted))',
-          foreground: 'hsl(var(--muted-foreground))'
-        },
-        accent: {
-          DEFAULT: 'hsl(var(--accent))',
-          foreground: 'hsl(var(--accent-foreground))'
-        },
-        destructive: {
-          DEFAULT: 'hsl(var(--destructive))',
-          foreground: 'hsl(var(--destructive-foreground))'
-        },
-        border: 'hsl(var(--border))',
-        input: 'hsl(var(--input))',
-        ring: 'hsl(var(--ring))',
-        chart: {
-          '1': 'hsl(var(--chart-1))',
-          '2': 'hsl(var(--chart-2))',
-          '3': 'hsl(var(--chart-3))',
-          '4': 'hsl(var(--chart-4))',
-          '5': 'hsl(var(--chart-5))'
-        }
+        // shadcn tokens mapped to warm palette
+        background: "#FAF8F5",
+        foreground: "#4A3F35",
+        card: { DEFAULT: "#FFFFFF", foreground: "#4A3F35" },
+        popover: { DEFAULT: "#FFFFFF", foreground: "#4A3F35" },
+        primary: { DEFAULT: "#4A3F35", foreground: "#FAF8F5" },
+        secondary: { DEFAULT: "#F2EFEB", foreground: "#4A3F35" },
+        muted: { DEFAULT: "#F2EFEB", foreground: "#8A7D71" },
+        accent: { DEFAULT: "#F2EFEB", foreground: "#4A3F35" },
+        destructive: { DEFAULT: "#A35C65", foreground: "#FAF8F5" },
+        border: "#EADDD7",
+        input: "#EADDD7",
+        ring: "#4A3F35",
+      },
+      borderRadius: {
+        lg: "1rem",
+        md: "0.75rem",
+        sm: "0.5rem",
       },
       keyframes: {
-        'accordion-down': {
-          from: {
-            height: '0'
-          },
-          to: {
-            height: 'var(--radix-accordion-content-height)'
-          }
-        },
-        'accordion-up': {
-          from: {
-            height: 'var(--radix-accordion-content-height)'
-          },
-          to: {
-            height: '0'
-          }
-        }
+        "accordion-down": { from: { height: "0" }, to: { height: "var(--radix-accordion-content-height)" } },
+        "accordion-up": { from: { height: "var(--radix-accordion-content-height)" }, to: { height: "0" } },
       },
       animation: {
-        'accordion-down': 'accordion-down 0.2s ease-out',
-        'accordion-up': 'accordion-up 0.2s ease-out'
-      }
-    }
+        "accordion-down": "accordion-down 0.2s ease-out",
+        "accordion-up": "accordion-up 0.2s ease-out",
+      },
+    },
   },
   plugins: [require("tailwindcss-animate")],
 };
