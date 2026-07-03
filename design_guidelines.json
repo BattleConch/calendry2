@@ -1,0 +1,178 @@
+{
+  "project_name": "Calendry",
+  "theme": "Light",
+  "archetype": "1_Organic_And_Earthy",
+  "design_philosophy": {
+    "emotion": "Serene, tactile, grounded, and highly focused.",
+    "concept": "A digital experience that feels like a premium, warm physical planner. Eschews harsh borders and pure whites in favor of ivory tones, hairlines, and muted earthy pastels. Animations are fluid, spring-based, and satisfying.",
+    "anti_patterns": [
+      "No pure #000000 or #FFFFFF.",
+      "No thick borders; rely on hairline dividers and generous negative space.",
+      "No default system fonts (Inter, Roboto) or overly geometric tech fonts."
+    ]
+  },
+  "typography": {
+    "strategy": "Soft, elegant Humanist pairing.",
+    "headings": {
+      "family": "'Fraunces', serif",
+      "weights": ["400", "500", "600"],
+      "usage": "App logo, modal titles, day numbers, month headers."
+    },
+    "body": {
+      "family": "'Outfit', sans-serif",
+      "weights": ["300", "400", "500"],
+      "usage": "Time grids, task titles, tags, and standard interface copy."
+    },
+    "scales": {
+      "h1": "text-4xl md:text-5xl tracking-tight leading-none",
+      "h2": "text-2xl md:text-3xl tracking-tight leading-snug",
+      "h3": "text-xl md:text-2xl tracking-normal",
+      "body": "text-base leading-relaxed",
+      "small": "text-sm text-brown-500/70",
+      "micro": "text-xs uppercase tracking-widest"
+    }
+  },
+  "colors": {
+    "background": {
+      "app": "#FAF8F5",
+      "surface": "#FFFFFF",
+      "surface_hover": "#F2EFEB"
+    },
+    "text": {
+      "primary": "#4A3F35",
+      "secondary": "#8A7D71",
+      "muted": "#B5A89E"
+    },
+    "border": {
+      "hairline": "#EADDD7",
+      "dashed": "#D4C7C1"
+    },
+    "accents": {
+      "olive": "#7A8B76",
+      "brown": "#735E4F",
+      "brand_today": "#4A3F35"
+    },
+    "tag_swatches": {
+      "blue": { "bg": "#E0ECEE", "text": "#547A82" },
+      "red": { "bg": "#F5E4E6", "text": "#A35C65" },
+      "green": { "bg": "#E5EEDB", "text": "#617A4D" },
+      "yellow": { "bg": "#F8F1D7", "text": "#8C7A33" },
+      "orange": { "bg": "#F4E5D8", "text": "#A8734A" },
+      "teal": { "bg": "#DEEBEA", "text": "#4A827F" },
+      "purple": { "bg": "#EAE3EA", "text": "#7A5E7A" },
+      "pink": { "bg": "#F5E3ED", "text": "#A35C8A" }
+    }
+  },
+  "layout_and_spacing": {
+    "global_structure": "h-screen w-full flex overflow-hidden",
+    "topbar": "h-16 border-b border-[#EADDD7] flex items-center justify-between px-6 bg-[#FAF8F5]/80 backdrop-blur-md z-40 sticky top-0",
+    "left_sidebar": "w-64 border-r border-[#EADDD7] bg-[#FAF8F5] flex flex-col p-6 gap-8",
+    "main_content": "flex-1 flex flex-col h-full bg-[#FFFFFF] overflow-y-auto",
+    "right_sidebar": "w-80 border-l border-[#EADDD7] bg-[#FAF8F5] flex flex-col p-6 transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)]",
+    "spacing_scale": {
+      "container_padding": "p-6 md:p-8",
+      "section_gap": "gap-8 md:gap-12",
+      "element_gap": "gap-3 md:gap-4"
+    },
+    "radii": {
+      "pill": "rounded-full",
+      "card": "rounded-2xl",
+      "modal": "rounded-[2rem]"
+    }
+  },
+  "components": {
+    "buttons": {
+      "primary": "rounded-full bg-[#4A3F35] text-[#FAF8F5] px-6 py-3 hover:bg-[#322A23] transition-colors font-medium shadow-sm",
+      "secondary": "rounded-full bg-[#FAF8F5] border border-[#EADDD7] text-[#4A3F35] px-6 py-3 hover:bg-[#F2EFEB] transition-colors font-medium",
+      "dashed_add": "rounded-full border-2 border-dashed border-[#D4C7C1] text-[#8A7D71] px-4 py-2 hover:border-[#8A7D71] hover:text-[#4A3F35] transition-colors text-sm flex items-center gap-2",
+      "icon": "rounded-full p-2 hover:bg-[#EADDD7]/50 text-[#8A7D71] hover:text-[#4A3F35] transition-colors"
+    },
+    "tabs": {
+      "segmented_control": "bg-[#F2EFEB] p-1 rounded-full flex gap-1",
+      "tab_item": "px-4 py-1.5 rounded-full text-sm font-medium transition-all duration-300 relative",
+      "tab_active": "text-[#4A3F35] bg-[#FFFFFF] shadow-sm",
+      "tab_inactive": "text-[#8A7D71] hover:text-[#4A3F35]"
+    },
+    "forms_and_inputs": {
+      "text_input": "w-full bg-transparent border-b border-[#EADDD7] py-2 text-xl md:text-3xl font-serif text-[#4A3F35] placeholder:text-[#B5A89E] focus:outline-none focus:border-[#4A3F35] transition-colors",
+      "standard_input": "w-full bg-[#FAF8F5] border border-[#EADDD7] rounded-xl px-4 py-2 text-[#4A3F35] placeholder:text-[#B5A89E] focus:outline-none focus:ring-1 focus:ring-[#4A3F35]",
+      "tag_chip": "px-3 py-1 rounded-full text-xs font-medium flex items-center gap-1.5 transition-transform hover:scale-105 cursor-pointer"
+    },
+    "calendar": {
+      "grid_lines": "border-[#EADDD7]/60",
+      "day_header": "text-sm text-[#8A7D71] uppercase tracking-widest pb-4",
+      "today_indicator": "w-8 h-8 rounded-full bg-[#4A3F35] text-[#FAF8F5] flex items-center justify-center font-serif text-lg",
+      "event_chip": "rounded-xl px-3 py-1.5 text-sm border border-black/5 shadow-sm truncate hover:shadow-md transition-all cursor-pointer"
+    },
+    "task_item": {
+      "container": "flex items-start gap-3 py-3 border-b border-[#EADDD7]/50 group",
+      "checkbox": "w-5 h-5 rounded-md border-2 border-[#D4C7C1] group-hover:border-[#7A8B76] transition-colors peer-checked:bg-[#7A8B76] peer-checked:border-[#7A8B76] flex items-center justify-center",
+      "title": "text-[#4A3F35] peer-checked:line-through peer-checked:text-[#B5A89E] transition-all duration-300"
+    }
+  },
+  "motion_and_transitions": {
+    "view_switch": {
+      "initial": { "opacity": 0, "x": 10, "y": 0 },
+      "animate": { "opacity": 1, "x": 0, "y": 0 },
+      "exit": { "opacity": 0, "x": -10, "y": 0 },
+      "transition": { "duration": 0.4, "ease": [0.22, 1, 0.36, 1] }
+    },
+    "modal_enter": {
+      "initial": { "opacity": 0, "scale": 0.95, "y": 20 },
+      "animate": { "opacity": 1, "scale": 1, "y": 0 },
+      "transition": { "type": "spring", "stiffness": 300, "damping": 25 }
+    },
+    "drawer_slide": {
+      "initial": { "x": "100%" },
+      "animate": { "x": 0 },
+      "exit": { "x": "100%" },
+      "transition": { "type": "spring", "stiffness": 250, "damping": 30 }
+    },
+    "staggered_list": {
+      "variants": {
+        "hidden": { "opacity": 0 },
+        "show": {
+          "opacity": 1,
+          "transition": { "staggerChildren": 0.05, "delayChildren": 0.1 }
+        }
+      }
+    },
+    "item_fade_up": {
+      "variants": {
+        "hidden": { "opacity": 0, "y": 10 },
+        "show": { "opacity": 1, "y": 0, "transition": { "type": "spring", "stiffness": 300, "damping": 24 } }
+      }
+    },
+    "micro_interactions": {
+      "hover_scale": "hover:scale-[1.02] transition-transform duration-200",
+      "active_scale": "active:scale-95 transition-transform duration-100"
+    }
+  },
+  "media": {
+    "avatars": [
+      {
+        "url": "https://images.pexels.com/photos/8217536/pexels-photo-8217536.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "description": "Smiling user portrait for account dropdown in top bar",
+        "category": "user_avatar"
+      }
+    ]
+  },
+  "testing_attributes": {
+    "convention": "data-testid",
+    "examples": [
+      "data-testid='login-submit-button'",
+      "data-testid='create-event-button'",
+      "data-testid='view-month-tab'",
+      "data-testid='task-checkbox-1'"
+    ]
+  },
+  "instructions_to_main_agent": [
+    "Strictly follow the color palette. Do not use generic tailwind grays (slate/gray). Use custom hex codes or extend tailwind config with these exact warm ivory/brown variables.",
+    "Fonts 'Fraunces' and 'Outfit' must be imported from Google Fonts.",
+    "Use pure HTML/Tailwind for the main calendar grid to allow custom overlapping events, but you may use Shadcn for select inputs/dropdowns (heavily restyling the borders to hairline #EADDD7 and removing ring offsets).",
+    "Wrap page content in Framer Motion <AnimatePresence> for view switching between Day/Week/Month.",
+    "The Right Sidebar is collapsible. Implement it as a fixed drawer on smaller screens or a flex-shrink element on large screens.",
+    "Include 'data-testid' attributes on all clickable elements as mandated.",
+    "Ensure 'Calendry' branding and auth pages reflect this warm, tactile mood exactly."
+  ]
+}
