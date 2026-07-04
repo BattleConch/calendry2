@@ -25,10 +25,11 @@ export default function CalendarApp() {
   const [rightOpen, setRightOpen] = useState(true);
 
   // Modal state
-  const [modal, setModal] = useState(null); // { kind: 'event'|'task'|'note', data?: item, date?: dayjs }
+  const [modal, setModal] = useState(null); // { kind: 'event'|'task'|'note', data?: item, date?: dayjs, endDate? }
+  const [direction, setDirection] = useState(0);
 
   const openCreate = useCallback(
-    (kind, date) => setModal({ kind, data: null, date: date || cursor }),
+    (kind, date, endDate) => setModal({ kind, data: null, date: date || cursor, endDate }),
     [cursor],
   );
   const openEdit = useCallback((kind, data) => setModal({ kind, data }), []);
@@ -41,16 +42,18 @@ export default function CalendarApp() {
   }, [cursor, view, tab]);
 
   const goPrev = () => {
+    setDirection(-1);
     if (tab !== "calendar" || view === "month") setCursor((c) => c.subtract(1, "month"));
     else if (view === "week") setCursor((c) => c.subtract(1, "week"));
     else setCursor((c) => c.subtract(1, "day"));
   };
   const goNext = () => {
+    setDirection(1);
     if (tab !== "calendar" || view === "month") setCursor((c) => c.add(1, "month"));
     else if (view === "week") setCursor((c) => c.add(1, "week"));
     else setCursor((c) => c.add(1, "day"));
   };
-  const goToday = () => setCursor(dayjs());
+  const goToday = () => { setDirection(0); setCursor(dayjs()); };
 
   return (
     <div className="h-screen w-full flex flex-col bg-ivory-100 text-clay-700 overflow-hidden">
@@ -72,6 +75,8 @@ export default function CalendarApp() {
           setCursor={setCursor}
           openCreate={openCreate}
           events={events.items}
+          tasks={tasks.items}
+          view={view}
         />
 
         <main className="flex-1 flex flex-col overflow-hidden bg-white relative">
@@ -88,28 +93,37 @@ export default function CalendarApp() {
                 <DayView
                   cursor={cursor}
                   events={events.items}
-                  onCreate={(d) => openCreate("event", d)}
+                  tasks={tasks.items}
+                  onCreate={(d, endD) => openCreate("event", d, endD)}
                   onEdit={(e) => openEdit("event", e)}
+                  onEditTask={(t) => openEdit("task", t)}
                   onToday={goToday}
+                  direction={direction}
                 />
               )}
               {tab === "calendar" && view === "week" && (
                 <WeekView
                   cursor={cursor}
                   events={events.items}
-                  onCreate={(d) => openCreate("event", d)}
+                  tasks={tasks.items}
+                  onCreate={(d, endD) => openCreate("event", d, endD)}
                   onEdit={(e) => openEdit("event", e)}
+                  onEditTask={(t) => openEdit("task", t)}
                   onToday={goToday}
+                  direction={direction}
                 />
               )}
               {tab === "calendar" && view === "month" && (
                 <MonthView
                   cursor={cursor}
                   events={events.items}
+                  tasks={tasks.items}
                   onCreate={(d) => openCreate("event", d)}
                   onEdit={(e) => openEdit("event", e)}
+                  onEditTask={(t) => openEdit("task", t)}
                   onSelectDay={(d) => setCursor(d)}
                   onToday={goToday}
+                  direction={direction}
                 />
               )}
               {tab === "tasks" && (
@@ -134,6 +148,7 @@ export default function CalendarApp() {
           <EventModal
             initial={modal.data}
             date={modal.date}
+            endDate={modal.endDate}
             onClose={closeModal}
             onSave={(payload) => {
               if (modal.data) events.update(modal.data.id, payload);

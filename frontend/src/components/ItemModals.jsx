@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import { X, Trash2 } from "lucide-react";
 import { dayjs } from "@/lib/dates";
@@ -16,6 +16,7 @@ function Backdrop({ onClose, children, testid }) {
       className="fixed inset-0 z-50 bg-clay-800/25 backdrop-blur-sm flex items-center justify-center p-4"
     >
       <motion.div
+        layoutId="active-modal"
         initial={{ opacity: 0, scale: 0.96, y: 16 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.96, y: 8 }}
@@ -29,73 +30,104 @@ function Backdrop({ onClose, children, testid }) {
   );
 }
 
-function PillLabel({ children, color = "#735E4F" }) {
-  return (
-    <span
-      className="text-[10px] uppercase tracking-widest font-medium px-2.5 py-1 rounded-full"
-      style={{ background: color + "1A", color }}
-    >
-      {children}
-    </span>
-  );
-}
+const PillLabel = ({ children, color = "#735E4F" }) => (
+  <span
+    className="text-[10px] uppercase tracking-widest font-medium px-2.5 py-1 rounded-full"
+    style={{ background: color + "1A", color }}
+  >
+    {children}
+  </span>
+);
 
-function CloseBtn({ onClose }) {
-  return (
-    <button
-      onClick={onClose}
-      data-testid="modal-close"
-      className="absolute top-5 right-5 p-2 rounded-full text-clay-500 hover:text-clay-700 hover:bg-ivory-200 transition-colors"
-    >
-      <X className="w-4 h-4" />
-    </button>
-  );
-}
+const CloseBtn = ({ onClose }) => (
+  <button
+    onClick={onClose}
+    data-testid="modal-close"
+    className="absolute top-5 right-5 p-2 rounded-full text-clay-500 hover:text-clay-700 hover:bg-ivory-200 transition-colors"
+  >
+    <X className="w-4 h-4" />
+  </button>
+);
 
-function TitleInput({ value, onChange, placeholder }) {
-  return (
-    <input
-      value={value}
-      autoFocus
-      onChange={(e) => onChange(e.target.value)}
-      placeholder={placeholder}
-      data-testid="modal-title-input"
-      className="w-full bg-transparent border-b border-ivory-300 py-2 font-serif text-3xl text-clay-700 placeholder:text-clay-400 focus:outline-none focus:border-clay-700 transition-colors"
-    />
-  );
-}
+const TitleInput = ({ value, onChange, placeholder }) => (
+  <input
+    value={value}
+    autoFocus
+    onChange={(e) => onChange(e.target.value)}
+    placeholder={placeholder}
+    data-testid="modal-title-input"
+    className="w-full bg-transparent border-b border-ivory-300 py-2 font-serif text-3xl text-clay-700 placeholder:text-clay-400 focus:outline-none focus:border-clay-700 transition-colors"
+  />
+);
 
-function FieldGrid({ children }) {
-  return <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">{children}</div>;
-}
-
-function Labeled({ label, children }) {
-  return (
-    <label className="block">
-      <span className="text-xs uppercase tracking-widest text-clay-500 block mb-1.5">{label}</span>
-      {children}
-    </label>
-  );
-}
+const Labeled = ({ label, children }) => (
+  <div>
+    <div className="text-xs uppercase tracking-widest text-clay-500 mb-1.5">{label}</div>
+    {children}
+  </div>
+);
 
 const inputCls =
   "w-full bg-ivory-100 border border-ivory-300 rounded-xl px-3 py-2 text-clay-700 focus:outline-none focus:border-clay-700 transition-colors";
+
+// Custom date+time picker with Today/Tomorrow shortcuts
+function DateTimePicker({ date, time, onDateChange, onTimeChange, showTime = true, testidPrefix = "dt" }) {
+  const today = dayjs().format("YYYY-MM-DD");
+  const tomorrow = dayjs().add(1, "day").format("YYYY-MM-DD");
+  const nextWeek = dayjs().add(7, "day").format("YYYY-MM-DD");
+
+  const chip = (label, value, testid) => (
+    <button
+      type="button"
+      onClick={() => onDateChange(value)}
+      data-testid={testid}
+      className={`px-3 py-1 rounded-full text-xs border transition-all ${
+        date === value
+          ? "border-clay-700 bg-clay-700 text-ivory-100"
+          : "border-ivory-300 text-clay-600 hover:border-clay-500 hover:text-clay-700"
+      }`}
+    >
+      {label}
+    </button>
+  );
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-2">
+        {chip("Today", today, `${testidPrefix}-today`)}
+        {chip("Tomorrow", tomorrow, `${testidPrefix}-tomorrow`)}
+        {chip("Next week", nextWeek, `${testidPrefix}-next-week`)}
+      </div>
+      <div className={`grid ${showTime ? "grid-cols-2" : "grid-cols-1"} gap-3`}>
+        <input
+          type="date"
+          value={date}
+          onChange={(e) => onDateChange(e.target.value)}
+          className={inputCls}
+          data-testid={`${testidPrefix}-date`}
+        />
+        {showTime && (
+          <input
+            type="time"
+            value={time}
+            onChange={(e) => onTimeChange(e.target.value)}
+            className={inputCls}
+            data-testid={`${testidPrefix}-time`}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
 
 function TagRow({ tag, setTag }) {
   return (
     <div>
       <div className="text-xs uppercase tracking-widest text-clay-500 mb-2">Tag</div>
       <div className="flex flex-wrap gap-2">
-        <TagChip active={!tag} onClick={() => setTag(null)}>
-          None
-        </TagChip>
+        <TagChip active={!tag} onClick={() => setTag(null)}>None</TagChip>
         {DEFAULT_TAGS.map((t) => (
-          <TagChip
-            key={t.id}
-            active={tag?.id === t.id}
-            onClick={() => setTag(t)}
-            color={t.color}
-          >
+          <TagChip key={t.id} active={tag?.id === t.id} onClick={() => setTag(t)} color={t.color}>
             <span className="w-1.5 h-1.5 rounded-full" style={{ background: t.color }} />
             {t.label}
           </TagChip>
@@ -111,9 +143,7 @@ function TagChip({ children, active, onClick, color }) {
       type="button"
       onClick={onClick}
       className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs transition-all border ${
-        active
-          ? "border-clay-700 bg-white text-clay-700"
-          : "border-ivory-300 text-clay-600 hover:border-clay-500"
+        active ? "border-clay-700 bg-white text-clay-700" : "border-ivory-300 text-clay-600 hover:border-clay-500"
       }`}
       style={active && color ? { borderColor: color, color } : undefined}
     >
@@ -176,13 +206,14 @@ function Actions({ onCancel, onSave, saveLabel = "Save", onDelete }) {
   );
 }
 
-// -------- EVENT MODAL --------
-export function EventModal({ initial, date, onClose, onSave, onDelete }) {
+// EVENT MODAL
+export function EventModal({ initial, date, endDate, onClose, onSave, onDelete }) {
   const base = initial ? dayjs(initial.start) : date || dayjs();
+  const endBase = initial ? dayjs(initial.end) : endDate || base.add(1, "hour");
   const [title, setTitle] = useState(initial?.title || "");
   const [dt, setDt] = useState(base.format("YYYY-MM-DD"));
   const [start, setStart] = useState(base.format("HH:mm"));
-  const [end, setEnd] = useState((initial?.end ? dayjs(initial.end) : base.add(1, "hour")).format("HH:mm"));
+  const [end, setEnd] = useState(endBase.format("HH:mm"));
   const [desc, setDesc] = useState(initial?.description || "");
   const [tag, setTag] = useState(initial?.tag || null);
   const [color, setColor] = useState(initial?.color || EVENT_COLORS[0]);
@@ -203,52 +234,36 @@ export function EventModal({ initial, date, onClose, onSave, onDelete }) {
   return (
     <Backdrop onClose={onClose} testid="event-modal">
       <form onSubmit={submit}>
-        <div className="flex items-center gap-3">
-          <PillLabel color="#3B82F6">Event</PillLabel>
-        </div>
+        <PillLabel color="#3B82F6">Event</PillLabel>
         <CloseBtn onClose={onClose} />
+        <div className="mt-6"><TitleInput value={title} onChange={setTitle} placeholder="Add title" /></div>
+
         <div className="mt-6">
-          <TitleInput value={title} onChange={setTitle} placeholder="Add title" />
+          <Labeled label="When">
+            <DateTimePicker date={dt} time={start} onDateChange={setDt} onTimeChange={setStart} testidPrefix="event" />
+          </Labeled>
+          <div className="mt-3">
+            <Labeled label="Ends at">
+              <input type="time" value={end} onChange={(e) => setEnd(e.target.value)} className={inputCls} data-testid="event-end" />
+            </Labeled>
+          </div>
         </div>
-        <FieldGrid>
-          <Labeled label="Date">
-            <input type="date" value={dt} onChange={(e) => setDt(e.target.value)} className={inputCls} data-testid="event-date" />
-          </Labeled>
-          <Labeled label="Start">
-            <input type="time" value={start} onChange={(e) => setStart(e.target.value)} className={inputCls} data-testid="event-start" />
-          </Labeled>
-          <Labeled label="End">
-            <input type="time" value={end} onChange={(e) => setEnd(e.target.value)} className={inputCls} data-testid="event-end" />
-          </Labeled>
-        </FieldGrid>
 
         <div className="mt-6">
           <Labeled label="Description">
-            <textarea
-              value={desc}
-              onChange={(e) => setDesc(e.target.value)}
-              placeholder="Optional"
-              rows={3}
-              className={inputCls}
-              data-testid="event-desc"
-            />
+            <textarea value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Optional" rows={3} className={inputCls} data-testid="event-desc" />
           </Labeled>
         </div>
 
-        <div className="mt-6">
-          <TagRow tag={tag} setTag={setTag} />
-        </div>
-        <div className="mt-6">
-          <ColorRow color={color} setColor={setColor} />
-        </div>
-
+        <div className="mt-6"><TagRow tag={tag} setTag={setTag} /></div>
+        <div className="mt-6"><ColorRow color={color} setColor={setColor} /></div>
         <Actions onCancel={onClose} saveLabel="Save event" onDelete={onDelete} />
       </form>
     </Backdrop>
   );
 }
 
-// -------- TASK MODAL --------
+// TASK MODAL
 export function TaskModal({ initial, date, onClose, onSave, onDelete }) {
   const base = initial?.due ? dayjs(initial.due) : date || dayjs();
   const [title, setTitle] = useState(initial?.title || "");
@@ -274,16 +289,15 @@ export function TaskModal({ initial, date, onClose, onSave, onDelete }) {
       <form onSubmit={submit}>
         <PillLabel color="#617A4D">Task</PillLabel>
         <CloseBtn onClose={onClose} />
+        <div className="mt-6"><TitleInput value={title} onChange={setTitle} placeholder="What needs doing?" /></div>
+
         <div className="mt-6">
-          <TitleInput value={title} onChange={setTitle} placeholder="What needs doing?" />
+          <Labeled label="Due">
+            <DateTimePicker date={dt} time={time} onDateChange={setDt} onTimeChange={setTime} testidPrefix="task" />
+          </Labeled>
         </div>
-        <FieldGrid>
-          <Labeled label="Due date">
-            <input type="date" value={dt} onChange={(e) => setDt(e.target.value)} className={inputCls} />
-          </Labeled>
-          <Labeled label="Time">
-            <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className={inputCls} />
-          </Labeled>
+
+        <div className="mt-6">
           <Labeled label="Priority">
             <select value={priority} onChange={(e) => setPriority(e.target.value)} className={inputCls} data-testid="task-priority">
               <option value="low">Low</option>
@@ -291,17 +305,16 @@ export function TaskModal({ initial, date, onClose, onSave, onDelete }) {
               <option value="high">High</option>
             </select>
           </Labeled>
-        </FieldGrid>
-        <div className="mt-6">
-          <TagRow tag={tag} setTag={setTag} />
         </div>
+
+        <div className="mt-6"><TagRow tag={tag} setTag={setTag} /></div>
         <Actions onCancel={onClose} saveLabel="Save task" onDelete={onDelete} />
       </form>
     </Backdrop>
   );
 }
 
-// -------- NOTE MODAL --------
+// NOTE MODAL
 export function NoteModal({ initial, onClose, onSave, onDelete }) {
   const [title, setTitle] = useState(initial?.title || "");
   const [body, setBody] = useState(initial?.body || "");
@@ -310,12 +323,7 @@ export function NoteModal({ initial, onClose, onSave, onDelete }) {
 
   const submit = (e) => {
     e.preventDefault();
-    onSave({
-      title: title.trim() || "Untitled",
-      body,
-      tag,
-      color,
-    });
+    onSave({ title: title.trim() || "Untitled", body, tag, color });
   };
 
   return (
@@ -323,27 +331,14 @@ export function NoteModal({ initial, onClose, onSave, onDelete }) {
       <form onSubmit={submit}>
         <PillLabel color="#7A5E7A">Note</PillLabel>
         <CloseBtn onClose={onClose} />
-        <div className="mt-6">
-          <TitleInput value={title} onChange={setTitle} placeholder="Note title" />
-        </div>
+        <div className="mt-6"><TitleInput value={title} onChange={setTitle} placeholder="Note title" /></div>
         <div className="mt-6">
           <Labeled label="Body">
-            <textarea
-              value={body}
-              onChange={(e) => setBody(e.target.value)}
-              placeholder="Write a quick thought…"
-              rows={6}
-              className={inputCls}
-              data-testid="note-body"
-            />
+            <textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write a quick thought…" rows={6} className={inputCls} data-testid="note-body" />
           </Labeled>
         </div>
-        <div className="mt-6">
-          <TagRow tag={tag} setTag={setTag} />
-        </div>
-        <div className="mt-6">
-          <ColorRow color={color} setColor={setColor} />
-        </div>
+        <div className="mt-6"><TagRow tag={tag} setTag={setTag} /></div>
+        <div className="mt-6"><ColorRow color={color} setColor={setColor} /></div>
         <Actions onCancel={onClose} saveLabel="Save note" onDelete={onDelete} />
       </form>
     </Backdrop>

@@ -4,7 +4,7 @@ import { Plus, Calendar as CalIcon, CheckSquare, StickyNote } from "lucide-react
 import { dayjs } from "@/lib/dates";
 import MiniMonth from "@/components/MiniMonth";
 
-export default function LeftSidebar({ cursor, setCursor, openCreate, events }) {
+export default function LeftSidebar({ cursor, setCursor, openCreate, events, tasks = [], view }) {
   const [menuOpen, setMenuOpen] = useState(false);
 
   const upcoming = events
@@ -90,7 +90,7 @@ export default function LeftSidebar({ cursor, setCursor, openCreate, events }) {
 
       {/* Mini month at bottom */}
       <div className="mt-auto">
-        <MiniMonth cursor={cursor} onSelect={(d) => setCursor(d)} />
+        <MiniMonth cursor={cursor} view={view} onSelect={(d) => setCursor(d)} events={events} tasks={tasks} />
       </div>
     </aside>
   );

@@ -1,0 +1,85 @@
+{
+  "summary": "Frontend follow-up feature pass. Login works, main app loads on Week view (July 2026). Visually: Today button is rounded-square, Week-view header dates (28-4) are properly centered under columns, mini-month shows July with rounded highlight around the current week row and dark pill on Sat 4 (today). Nav prev/next, mini prev/next, create-button, right-add-task, view-day/week/month, task shortcut chips (task-today/tomorrow/next-week), and event shortcut chips (event-today/tomorrow/next-week) are all present and clickable. However, many data-testids that the review request explicitly calls out DO NOT EXIST in the DOM, blocking programmatic verification of: header alignment, mini-month independent nav (via label), event/task modal saving, event chip clicks, task pill clicks, mini-month dots, mini highlight overlay.",
+  "tested_scope": ["frontend", "integration"],
+  "passed": [
+    "Login (admin@calendry.app) reaches main app",
+    "today-button present, ~55x30 rounded-square shape (visually correct)",
+    "nav-prev / nav-next present and clickable",
+    "mini-prev / mini-next present and clickable (no error)",
+    "view-day / view-week / view-month toggles present",
+    "create-button opens menu; create-event menu item present",
+    "Event modal shortcut chips present: event-today, event-tomorrow, event-next-week",
+    "right-add-task opens task modal; shortcut chips present: task-today, task-tomorrow, task-next-week",
+    "Task modal renders date/time inputs, priority, tag selector",
+    "Visually: Week view header dates centered under columns (no right-shift observed)",
+    "Visually: mini-month rounded highlight around current-week row is present in Week view; dark pill on today (Sat 4)",
+    "234 total data-testids present including mini-day-<yyyy-mm-dd> for every mini-month day and slot-<yyyy-mm-dd>-<hour> for every hour slot"
+  ],
+  "failed": [
+    {
+      "area": "Event modal - title input testid missing",
+      "issue": "data-testid 'event-title-input' does not exist on the event title <input>. Cannot programmatically fill title, so event save cannot be verified end-to-end via testids.",
+      "evidence": "Modal input query in task/event dialog returned []; no 'event-title-input' or 'task-title-input' in the 234 dumped testids.",
+      "priority": "HIGH"
+    },
+    {
+      "area": "Task modal - title input testid missing",
+      "issue": "The 'What needs doing?' input has no data-testid. Task modal testids only include: task-modal, task-date, task-time, task-priority, task-today, task-tomorrow, task-next-week. No task-title-input, no task-save, no task-cancel.",
+      "evidence": "Task modal testids dump: [right-add-task, right-tab-tasks, tab-tasks, task-date, task-modal, task-next-week, task-priority, task-time, task-today, task-tomorrow]. Screenshot shows 'What needs doing?' input has no testid.",
+      "priority": "HIGH"
+    },
+    {
+      "area": "Save buttons - testid missing",
+      "issue": "No data-testid on Save buttons (event-save / task-save). Screenshot shows 'Save task' button but with no data-testid.",
+      "evidence": "Neither 'event-save' nor 'task-save' appear in dumped testids.",
+      "priority": "HIGH"
+    },
+    {
+      "area": "Event chips - testid missing / event not created",
+      "issue": "After running create-event flow and clicking event-tomorrow chip and clicking a 'Save' button, no elements with a data-testid matching 'event-<id>' pattern appeared. Could be caused by missing title-input testid (title not filled) OR event chips genuinely lack event-<id> testids.",
+      "evidence": "Query for '[data-testid^=\"event-\"]' after create returned only the three shortcut chips (event-tomorrow / event-today / event-next-week). No event chip on the grid.",
+      "priority": "HIGH"
+    },
+    {
+      "area": "Task pill testid missing",
+      "issue": "No 'task-pill-<id>' testid found. Verified by dumping all 234 testids — no task-pill-* entry (and no tasks were created because of blocker above).",
+      "evidence": "No entries matching /task-pill-/ in dumped testids.",
+      "priority": "HIGH"
+    },
+    {
+      "area": "Mini-month independent-nav verification blocked",
+      "issue": "Review request references data-testid 'mini-month-label' and 'period-label' to verify main-cursor invariance vs mini-month advance. Neither exists (the top-bar label uses testid 'current-period' and MiniMonth header has no label testid).",
+      "evidence": "Neither 'mini-month-label' nor 'period-label' in the testids dump. 'current-period' does exist.",
+      "priority": "MEDIUM"
+    },
+    {
+      "area": "Mini-month highlight overlay testid missing",
+      "issue": "No 'mini-highlight' testid exists — cannot programmatically confirm Day-view vs Week-view highlight shape. Visually the Week-view row highlight is visible; Day-view highlight not verified.",
+      "evidence": "No 'mini-highlight' in dumped testids.",
+      "priority": "MEDIUM"
+    },
+    {
+      "area": "Mini-month event/task dot testids missing",
+      "issue": "No 'mini-dot-event-*' or 'mini-dot-task-*' testids exist — dot indicators (filled for events, hollow ring for tasks) cannot be verified programmatically.",
+      "evidence": "Zero matches for '/^mini-dot-/' in dumped testids.",
+      "priority": "MEDIUM"
+    },
+    {
+      "area": "Week view day-header testids missing",
+      "issue": "No 'week-day-header-*' testids exist to programmatically verify column-center alignment. Visual check in screenshot suggests alignment is now correct (dates centered under columns), but cannot be automated.",
+      "evidence": "Zero matches for 'week-day-header' in dumped testids.",
+      "priority": "LOW"
+    }
+  ],
+  "action_items": [
+    "Add data-testid attributes to core form/action elements: event-title-input, event-save, event-cancel, task-title-input, task-save, task-cancel.",
+    "Add data-testid='event-<id>' to event chips in Week/Day HourGrid and data-testid='task-pill-<id>' to task pills in AllDayRow, so clicking them can be automated and edit-modal flows can be tested.",
+    "Add data-testid='mini-month-label' to the mini-month title element and data-testid='mini-highlight' to the highlight overlay <div> so independent nav and Week/Day highlight shape can be verified.",
+    "Add data-testid='mini-dot-event-<id>' and 'mini-dot-task-<id>' to the dot indicators so their presence and hollow/filled state can be asserted.",
+    "Optionally add data-testid='week-day-header-<yyyy-mm-dd>' on week-view day headers to allow alignment assertions.",
+    "After testids are added, re-run this iteration to verify end-to-end: (a) create event with event-tomorrow → event chip renders with correct testid and filled mini-dot appears; (b) create task with task-today → task-pill appears as outlined pill and hollow mini-dot appears; (c) clicking event/task opens edit modal; (d) mini-next advances mini month without changing current-period; (e) drag on slot-* creates event with prefilled range."
+  ],
+  "success_rate": {"backend": "n/a", "frontend": "~60% (visual pass, programmatic verification blocked by missing testids)"},
+  "retest_needed": true,
+  "full_testing_deferred": true
+}
