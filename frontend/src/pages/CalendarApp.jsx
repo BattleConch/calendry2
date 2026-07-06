@@ -81,14 +81,16 @@ export default function CalendarApp() {
       />
 
       <div className="flex-1 flex overflow-hidden">
-        <LeftSidebar
-          cursor={cursor}
-          setCursor={setCursor}
-          openCreate={openCreate}
-          events={events.items}
-          tasks={tasks.items}
-          view={view}
-        />
+        {tab !== "home" && (
+          <LeftSidebar
+            cursor={cursor}
+            setCursor={setCursor}
+            openCreate={openCreate}
+            events={events.items}
+            tasks={tasks.items}
+            view={view}
+          />
+        )}
 
         <main className="flex-1 flex flex-col overflow-hidden bg-white relative">
           <AnimatePresence mode="wait">

@@ -1,0 +1,40 @@
+{
+  "summary": "Verified Calendry follow-up fixes: Home is default tab with no left sidebar and no nav arrows; Calendar tab shows nav arrows in swapped order (title first, arrows after); Tasks/Notes hide arrows; mini-nav is INDEPENDENT (mini-next moved mini to Aug while main stayed July); event modal has NO color swatches and shows big Tag chips (None/Personal/Work/School/Health); Settings modal has 'Start week on' (Sunday/Monday) and 'Time format' (12-hour/24-hour) rows and toggles persist after modal close+reopen. Home cards (home-today/tasks/upcoming/notes) all render and right sidebar remains visible on Home.",
+  "tested_scope": ["frontend", "integration"],
+  "passed": [
+    "Login via admin@calendry.app succeeds",
+    "Default landing tab is Home (tab-home rendered active)",
+    "Home page: left-sidebar hidden, nav-prev/nav-next hidden",
+    "Home cards home-today/home-tasks/home-upcoming/home-notes render",
+    "Home right-sidebar visible",
+    "Calendar tab: nav-prev and nav-next visible with title-before-arrows order",
+    "Tasks tab: nav-prev/nav-next hidden",
+    "Notes tab: nav-prev/nav-next hidden",
+    "Independent mini-nav: clicking mini-next advanced mini-month to Aug 2026 while top-bar current-period remained July 2026 (fix verified)",
+    "Event modal: 0 color swatches ([data-testid^='color-#'] count = 0)",
+    "Event modal: Tag row renders big pill chips (None/Personal/Work/School/Health) with px-4 py-2 styling confirmed via screenshot; Personal preselected",
+    "Settings modal: setting-start-week-sun, setting-start-week-mon, setting-time-format-12h, setting-time-format-24h all present",
+    "Settings persistence: toggling Monday + 24-hour and reopening modal shows the same selection"
+  ],
+  "failed": [
+    {
+      "area": "Testability - Event modal tag chips",
+      "issue": "Individual tag chips do not have data-testid attributes (e.g. tag-none/tag-personal/tag-work/tag-school/tag-health). Currently identifiable only by visible text via role=button.",
+      "evidence": "grep 'data-testid' /app/frontend/src/components/ItemModals.jsx returns none for tag-*; Playwright locator [data-testid=\"tag-work\"] not found",
+      "priority": "LOW"
+    },
+    {
+      "area": "Testability - MiniMonth header",
+      "issue": "MiniMonth month/year header lacks a data-testid (e.g. mini-month-header) making it harder to assert independent-nav via header text.",
+      "evidence": "grep in MiniMonth.jsx shows only mini-month/mini-prev/mini-next/mini-day-* testids; no header testid",
+      "priority": "LOW"
+    }
+  ],
+  "action_items": [
+    "(Optional) Add data-testid to each tag chip in ItemModals.jsx TagChip (e.g. `tag-${label.toLowerCase()}`) for stable selection.",
+    "(Optional) Add data-testid=\"mini-month-header\" to the MiniMonth month/year label for testability of independent-nav assertions."
+  ],
+  "success_rate": {"backend": "n/a", "frontend": "100% of listed behaviors verified (2 minor testid gaps for future testability)"},
+  "retest_needed": false,
+  "full_testing_deferred": true
+}

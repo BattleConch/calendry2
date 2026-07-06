@@ -9,14 +9,18 @@ const MiniMonth = forwardRef(function MiniMonth(
 ) {
   const [month, setMonth] = useState(dayjs(cursor).startOf("month"));
   const [dir, setDir] = useState(0);
+  const prevCursorRef = React.useRef(cursor);
 
-  // When cursor changes to a different month, animate to it
+  // Only follow cursor when the cursor itself changed to a different month.
+  // Independent mini-nav (mini-prev/mini-next) must not be pulled back.
   useEffect(() => {
-    const c = dayjs(cursor).startOf("month");
-    if (!c.isSame(month, "month")) {
-      setDir(c.isAfter(month) ? 1 : -1);
-      setMonth(c);
+    const prevMonth = dayjs(prevCursorRef.current).startOf("month");
+    const curMonth = dayjs(cursor).startOf("month");
+    if (!prevMonth.isSame(curMonth, "month")) {
+      setDir(curMonth.isAfter(month) ? 1 : -1);
+      setMonth(curMonth);
     }
+    prevCursorRef.current = cursor;
   }, [cursor, month]);
 
   const changeMonth = (delta) => {

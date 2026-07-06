@@ -120,15 +120,15 @@ function DateTimePicker({ date, time, onDateChange, onTimeChange, showTime = tru
   );
 }
 
-function TagRow({ tag, setTag }) {
+function TagRow({ tag, setTag, big }) {
   return (
     <div>
       <div className="text-xs uppercase tracking-widest text-clay-500 mb-2">Tag</div>
       <div className="flex flex-wrap gap-2">
-        <TagChip active={!tag} onClick={() => setTag(null)}>None</TagChip>
+        <TagChip active={!tag} onClick={() => setTag(null)} big={big}>None</TagChip>
         {DEFAULT_TAGS.map((t) => (
-          <TagChip key={t.id} active={tag?.id === t.id} onClick={() => setTag(t)} color={t.color}>
-            <span className="w-1.5 h-1.5 rounded-full" style={{ background: t.color }} />
+          <TagChip key={t.id} active={tag?.id === t.id} onClick={() => setTag(t)} color={t.color} big={big}>
+            <span className="w-2 h-2 rounded-full" style={{ background: t.color }} />
             {t.label}
           </TagChip>
         ))}
@@ -137,15 +137,18 @@ function TagRow({ tag, setTag }) {
   );
 }
 
-function TagChip({ children, active, onClick, color }) {
+function TagChip({ children, active, onClick, color, big }) {
+  const sizeCls = big
+    ? "px-4 py-2 text-sm gap-2"
+    : "px-3 py-1 text-xs gap-1.5";
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs transition-all border ${
-        active ? "border-clay-700 bg-white text-clay-700" : "border-ivory-300 text-clay-600 hover:border-clay-500"
+      className={`inline-flex items-center rounded-full transition-all border ${sizeCls} ${
+        active ? "bg-white text-clay-700" : "border-ivory-300 text-clay-600 hover:border-clay-500"
       }`}
-      style={active && color ? { borderColor: color, color } : undefined}
+      style={active && color ? { borderColor: color, color, background: color + "12" } : active ? { borderColor: "#4A3F35" } : undefined}
     >
       {children}
     </button>
@@ -215,8 +218,8 @@ export function EventModal({ initial, date, endDate, onClose, onSave, onDelete }
   const [start, setStart] = useState(base.format("HH:mm"));
   const [end, setEnd] = useState(endBase.format("HH:mm"));
   const [desc, setDesc] = useState(initial?.description || "");
-  const [tag, setTag] = useState(initial?.tag || null);
-  const [color, setColor] = useState(initial?.color || EVENT_COLORS[0]);
+  const [tag, setTag] = useState(initial?.tag || DEFAULT_TAGS[0]);
+  const color = tag?.color || "#735E4F";
 
   const submit = (e) => {
     e.preventDefault();
@@ -255,8 +258,7 @@ export function EventModal({ initial, date, endDate, onClose, onSave, onDelete }
           </Labeled>
         </div>
 
-        <div className="mt-6"><TagRow tag={tag} setTag={setTag} /></div>
-        <div className="mt-6"><ColorRow color={color} setColor={setColor} /></div>
+        <div className="mt-6"><TagRow tag={tag} setTag={setTag} big /></div>
         <Actions onCancel={onClose} saveLabel="Save event" onDelete={onDelete} />
       </form>
     </Backdrop>
@@ -307,7 +309,7 @@ export function TaskModal({ initial, date, onClose, onSave, onDelete }) {
           </Labeled>
         </div>
 
-        <div className="mt-6"><TagRow tag={tag} setTag={setTag} /></div>
+        <div className="mt-6"><TagRow tag={tag} setTag={setTag} big /></div>
         <Actions onCancel={onClose} saveLabel="Save task" onDelete={onDelete} />
       </form>
     </Backdrop>

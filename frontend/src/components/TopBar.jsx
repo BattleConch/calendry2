@@ -26,29 +26,14 @@ const VIEWS = [
 export default function TopBar({ title, tab, setTab, view, setView, onPrev, onNext, rightOpen, toggleRight, onOpenSettings }) {
   const { user, logout } = useAuth();
   const initials = (user?.name || user?.email || "U").slice(0, 1).toUpperCase();
+  const showNav = tab === "calendar";
 
   return (
     <header className="h-16 shrink-0 border-b border-ivory-300 bg-ivory-100/85 backdrop-blur-md flex items-center px-6 gap-4 z-30">
-      <div className="flex items-center gap-3 min-w-[280px]">
+      <div className="flex items-center gap-3 min-w-[320px]">
         <div className="font-serif text-2xl tracking-tight text-clay-700" data-testid="brand">
           Calendry
         </div>
-        <button
-          onClick={onPrev}
-          data-testid="nav-prev"
-          className="p-1.5 rounded-full text-clay-500 hover:text-clay-700 hover:bg-ivory-200 transition-colors"
-          aria-label="Previous"
-        >
-          <ChevronLeft className="w-4 h-4" />
-        </button>
-        <button
-          onClick={onNext}
-          data-testid="nav-next"
-          className="p-1.5 rounded-full text-clay-500 hover:text-clay-700 hover:bg-ivory-200 transition-colors"
-          aria-label="Next"
-        >
-          <ChevronRight className="w-4 h-4" />
-        </button>
         <motion.span
           key={title}
           initial={{ opacity: 0, y: 4 }}
@@ -59,6 +44,26 @@ export default function TopBar({ title, tab, setTab, view, setView, onPrev, onNe
         >
           {title}
         </motion.span>
+        {showNav && (
+          <div className="flex items-center gap-1 ml-2">
+            <button
+              onClick={onPrev}
+              data-testid="nav-prev"
+              className="p-1.5 rounded-full text-clay-500 hover:text-clay-700 hover:bg-ivory-200 transition-colors"
+              aria-label="Previous"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <button
+              onClick={onNext}
+              data-testid="nav-next"
+              className="p-1.5 rounded-full text-clay-500 hover:text-clay-700 hover:bg-ivory-200 transition-colors"
+              aria-label="Next"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Tabs (center) */}

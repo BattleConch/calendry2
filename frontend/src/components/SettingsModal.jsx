@@ -11,6 +11,8 @@ export const defaultSettings = {
   accent: "#4A3F35",
   showWeekends: true,
   compactMode: false,
+  startWeekOn: "sun", // 'sun' | 'mon'
+  timeFormat: "12h", // '12h' | '24h'
 };
 
 export function loadSettings(uid) {
@@ -96,6 +98,24 @@ export default function SettingsModal({ settings, onChange, onClose }) {
               />
             ))}
           </div>
+        </Row>
+
+        <Row label="Start week on">
+          <Segmented
+            value={settings.startWeekOn}
+            options={[["sun","Sunday"],["mon","Monday"]]}
+            onChange={(v) => set({ startWeekOn: v })}
+            testidPrefix="setting-start-week"
+          />
+        </Row>
+
+        <Row label="Time format">
+          <Segmented
+            value={settings.timeFormat}
+            options={[["12h","12-hour"],["24h","24-hour"]]}
+            onChange={(v) => set({ timeFormat: v })}
+            testidPrefix="setting-time-format"
+          />
         </Row>
 
         <Row label="Compact mode">
