@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useCallback } from "react";
+import React, { useMemo, useState, useCallback, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/lib/auth";
 import { useCollection } from "@/lib/store";
@@ -10,6 +10,8 @@ import { DayView, WeekView, MonthView } from "@/components/CalendarViews";
 import { EventModal, TaskModal, NoteModal } from "@/components/ItemModals";
 import TasksPage from "@/components/TasksPage";
 import NotesPage from "@/components/NotesPage";
+import HomePage from "@/components/HomePage";
+import SettingsModal, { loadSettings, saveSettings } from "@/components/SettingsModal";
 
 export default function CalendarApp() {
   const { user } = useAuth();
@@ -19,10 +21,17 @@ export default function CalendarApp() {
   const tasks = useCollection(uid, "tasks");
   const notes = useCollection(uid, "notes");
 
-  const [tab, setTab] = useState("calendar"); // calendar | tasks | notes
-  const [view, setView] = useState("week"); // day | week | month
+  const [settings, setSettings] = useState(() => loadSettings(uid));
+  const [showSettings, setShowSettings] = useState(false);
+  const [tab, setTab] = useState(settings.defaultTab || "home"); // home | calendar | tasks | notes
+  const [view, setView] = useState(settings.defaultView || "week"); // day | week | month
   const [cursor, setCursor] = useState(() => dayjs()); // current date focus
   const [rightOpen, setRightOpen] = useState(true);
+
+  useEffect(() => {
+    setSettings(loadSettings(uid));
+  }, [uid]);
+  const updateSettings = (s) => { setSettings(s); saveSettings(uid, s); };
 
   // Modal state
   const [modal, setModal] = useState(null); // { kind: 'event'|'task'|'note', data?: item, date?: dayjs, endDate? }
@@ -36,6 +45,7 @@ export default function CalendarApp() {
   const closeModal = () => setModal(null);
 
   const title = useMemo(() => {
+    if (tab === "home") return dayjs().format("dddd, MMMM D");
     if (view === "month" || tab !== "calendar") return cursor.format("MMMM YYYY");
     if (view === "week") return cursor.format("MMMM YYYY");
     return cursor.format("dddd, MMMM D");
@@ -67,6 +77,7 @@ export default function CalendarApp() {
         onNext={goNext}
         rightOpen={rightOpen}
         toggleRight={() => setRightOpen((v) => !v)}
+        onOpenSettings={() => setShowSettings(true)}
       />
 
       <div className="flex-1 flex overflow-hidden">
@@ -89,6 +100,19 @@ export default function CalendarApp() {
               transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
               className="flex-1 flex flex-col overflow-hidden"
             >
+              {tab === "home" && (
+                <HomePage
+                  events={events.items}
+                  tasks={tasks.items}
+                  notes={notes.items}
+                  cursor={cursor}
+                  onCreate={(kind, d) => openCreate(kind, d)}
+                  onEditEvent={(e) => openEdit("event", e)}
+                  onEditTask={(t) => openEdit("task", t)}
+                  onEditNote={(n) => openEdit("note", n)}
+                  goToTab={(t) => setTab(t)}
+                />
+              )}
               {tab === "calendar" && view === "day" && (
                 <DayView
                   cursor={cursor}
@@ -142,6 +166,12 @@ export default function CalendarApp() {
           )}
         </AnimatePresence>
       </div>
+
+      <AnimatePresence>
+        {showSettings && (
+          <SettingsModal settings={settings} onChange={updateSettings} onClose={() => setShowSettings(false)} />
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {modal?.kind === "event" && (

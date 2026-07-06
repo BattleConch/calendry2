@@ -1,6 +1,6 @@
 import React from "react";
 import { motion } from "framer-motion";
-import { ChevronLeft, ChevronRight, MoreHorizontal, PanelRightClose, PanelRightOpen, LogOut } from "lucide-react";
+import { ChevronLeft, ChevronRight, MoreHorizontal, PanelRightClose, PanelRightOpen, LogOut, Settings } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,6 +11,7 @@ import {
 import { useAuth } from "@/lib/auth";
 
 const TABS = [
+  { id: "home", label: "Home" },
   { id: "calendar", label: "Calendar" },
   { id: "tasks", label: "Tasks" },
   { id: "notes", label: "Notes" },
@@ -22,7 +23,7 @@ const VIEWS = [
   { id: "month", label: "Month" },
 ];
 
-export default function TopBar({ title, tab, setTab, view, setView, onPrev, onNext, rightOpen, toggleRight }) {
+export default function TopBar({ title, tab, setTab, view, setView, onPrev, onNext, rightOpen, toggleRight, onOpenSettings }) {
   const { user, logout } = useAuth();
   const initials = (user?.name || user?.email || "U").slice(0, 1).toUpperCase();
 
@@ -118,6 +119,15 @@ export default function TopBar({ title, tab, setTab, view, setView, onPrev, onNe
           aria-label="Toggle right panel"
         >
           {rightOpen ? <PanelRightClose className="w-4 h-4" /> : <PanelRightOpen className="w-4 h-4" />}
+        </button>
+
+        <button
+          onClick={onOpenSettings}
+          data-testid="open-settings"
+          className="p-2 rounded-full text-clay-500 hover:text-clay-700 hover:bg-ivory-200 transition-colors"
+          aria-label="Settings"
+        >
+          <Settings className="w-4 h-4" />
         </button>
 
         <DropdownMenu>
