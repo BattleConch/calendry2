@@ -44,7 +44,7 @@ export default function RightSidebar({ tasks, notes, onAddTask, onAddNote, open 
         <button
           onClick={onToggle}
           data-testid="right-collapse"
-          className="ml-auto w-8 h-8 mb-1 rounded-full border border-ivory-300 bg-white text-clay-500 hover:text-clay-700 hover:bg-ivory-50 transition-colors flex items-center justify-center"
+          className="ml-auto w-9 h-9 mb-1 rounded-xl border border-ivory-300 bg-white text-clay-600 hover:text-clay-800 hover:bg-ivory-50 transition-all active:scale-95 flex items-center justify-center shadow-[0_1px_0_rgba(74,63,53,0.04)]"
           aria-label={open ? "Collapse" : "Expand"}
         >
           <motion.span animate={{ rotate: open ? 0 : 180 }} transition={{ type: "spring", stiffness: 300, damping: 24 }}>
@@ -187,7 +187,7 @@ function TaskRow({ task, onToggle }) {
           </div>
         )}
       </div>
-      {task.tag && <span className="w-1.5 h-1.5 rounded-full mt-2" style={{ background: task.tagColor || "#735E4F" }} />}
+      {task.tag && task.priority === "___never___" && <span />}
     </motion.div>
   );
 }
