@@ -81,7 +81,7 @@ export default function CalendarApp() {
       />
 
       <div className="flex-1 flex overflow-hidden">
-        {tab !== "home" && (
+        {tab !== "home" && false && (
           <LeftSidebar
             cursor={cursor}
             setCursor={setCursor}
@@ -91,6 +91,14 @@ export default function CalendarApp() {
             view={view}
           />
         )}
+        <LeftSidebar
+          cursor={cursor}
+          setCursor={setCursor}
+          openCreate={openCreate}
+          events={events.items}
+          tasks={tasks.items}
+          view={view}
+        />
 
         <main className="flex-1 flex flex-col overflow-hidden bg-white relative">
           <AnimatePresence mode="wait">
@@ -162,11 +170,7 @@ export default function CalendarApp() {
           </AnimatePresence>
         </main>
 
-        <AnimatePresence>
-          {rightOpen && (
-            <RightSidebar tasks={tasks} notes={notes} onAddTask={() => openCreate("task")} onAddNote={() => openCreate("note")} />
-          )}
-        </AnimatePresence>
+        <RightSidebar tasks={tasks} notes={notes} onAddTask={() => openCreate("task")} onAddNote={() => openCreate("note")} open={rightOpen} onToggle={() => setRightOpen((v) => !v)} />
       </div>
 
       <AnimatePresence>

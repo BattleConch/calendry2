@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus } from "lucide-react";
+import { Plus, ChevronRight } from "lucide-react";
 import { dayjs } from "@/lib/dates";
 
 const FILTERS = [
@@ -9,21 +9,20 @@ const FILTERS = [
   { id: "all", label: "All" },
 ];
 
-export default function RightSidebar({ tasks, notes, onAddTask, onAddNote }) {
+export default function RightSidebar({ tasks, notes, onAddTask, onAddNote, open = true, onToggle }) {
   const [tab, setTab] = useState("tasks");
   const [filter, setFilter] = useState("pending");
 
   return (
     <motion.aside
-      initial={{ x: 60, opacity: 0 }}
-      animate={{ x: 0, opacity: 1 }}
-      exit={{ x: 60, opacity: 0 }}
+      initial={false}
+      animate={{ width: open ? 320 : 48 }}
       transition={{ type: "spring", stiffness: 260, damping: 30 }}
-      className="w-80 shrink-0 border-l border-ivory-300 bg-ivory-100 flex flex-col p-5 gap-4 overflow-hidden"
+      className="shrink-0 border-l border-ivory-300 bg-ivory-100 flex flex-col overflow-hidden relative"
       data-testid="right-sidebar"
     >
-      <div className="flex items-center gap-5 border-b border-ivory-300 pb-2 relative">
-        {["tasks", "notes"].map((t) => (
+      <div className="flex items-center gap-5 border-b border-ivory-300 pb-2 relative px-5 pt-5">
+        {open && ["tasks", "notes"].map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
@@ -42,8 +41,20 @@ export default function RightSidebar({ tasks, notes, onAddTask, onAddNote }) {
             )}
           </button>
         ))}
+        <button
+          onClick={onToggle}
+          data-testid="right-collapse"
+          className="ml-auto w-8 h-8 mb-1 rounded-full border border-ivory-300 bg-white text-clay-500 hover:text-clay-700 hover:bg-ivory-50 transition-colors flex items-center justify-center"
+          aria-label={open ? "Collapse" : "Expand"}
+        >
+          <motion.span animate={{ rotate: open ? 0 : 180 }} transition={{ type: "spring", stiffness: 300, damping: 24 }}>
+            <ChevronRight className="w-4 h-4" />
+          </motion.span>
+        </button>
       </div>
 
+      {open && (
+      <div className="flex-1 flex flex-col overflow-hidden px-5 pb-5 pt-4 gap-4">
       <AnimatePresence mode="wait">
         {tab === "tasks" ? (
           <motion.div
@@ -130,6 +141,8 @@ export default function RightSidebar({ tasks, notes, onAddTask, onAddNote }) {
           </motion.div>
         )}
       </AnimatePresence>
+      </div>
+      )}
     </motion.aside>
   );
 }
@@ -138,9 +151,10 @@ function TaskRow({ task, onToggle }) {
   return (
     <motion.div
       layout
-      className="flex items-start gap-3 py-2 group"
+      className="flex items-stretch gap-3 py-2 group relative"
       data-testid={`task-row-${task.id}`}
     >
+      <span className="w-1 rounded-full shrink-0" style={{ background: task.tag?.color || task.tagColor || "transparent" }} />
       <button
         onClick={onToggle}
         data-testid={`task-toggle-${task.id}`}

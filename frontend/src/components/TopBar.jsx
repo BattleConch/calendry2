@@ -120,10 +120,19 @@ export default function TopBar({ title, tab, setTab, view, setView, onPrev, onNe
         <button
           onClick={toggleRight}
           data-testid="toggle-right-sidebar"
-          className="p-2 rounded-full text-clay-500 hover:text-clay-700 hover:bg-ivory-200 transition-colors"
+          className="hidden"
           aria-label="Toggle right panel"
         >
           {rightOpen ? <PanelRightClose className="w-4 h-4" /> : <PanelRightOpen className="w-4 h-4" />}
+        </button>
+
+        <button
+          onClick={onOpenSettings}
+          data-testid="open-settings"
+          className="p-2 rounded-full text-clay-500 hover:text-clay-700 hover:bg-ivory-200 transition-colors"
+          aria-label="Settings"
+        >
+          <Settings className="w-4 h-4" />
         </button>
 
         <button

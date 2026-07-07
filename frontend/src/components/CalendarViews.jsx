@@ -22,7 +22,7 @@ function EventChip({ e, onClick, style, compact }) {
       }}
       whileHover={{ y: -1 }}
       whileTap={{ scale: 0.98 }}
-      style={{ background: bg + "22", borderColor: bg + "44", color: bg, ...style }}
+      style={{ background: bg + "3D", borderColor: bg + "80", color: bg, ...style }}
       className={`rounded-lg border px-2 py-1 text-left w-full truncate hover:shadow-sm transition-all ${
         compact ? "text-[11px]" : "text-xs"
       }`}

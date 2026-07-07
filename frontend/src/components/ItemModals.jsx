@@ -320,8 +320,8 @@ export function TaskModal({ initial, date, onClose, onSave, onDelete }) {
 export function NoteModal({ initial, onClose, onSave, onDelete }) {
   const [title, setTitle] = useState(initial?.title || "");
   const [body, setBody] = useState(initial?.body || "");
-  const [tag, setTag] = useState(initial?.tag || null);
-  const [color, setColor] = useState(initial?.color || EVENT_COLORS[6]);
+  const [tag, setTag] = useState(initial?.tag || DEFAULT_TAGS[0]);
+  const color = tag?.color || "#735E4F";
 
   const submit = (e) => {
     e.preventDefault();
@@ -331,16 +331,15 @@ export function NoteModal({ initial, onClose, onSave, onDelete }) {
   return (
     <Backdrop onClose={onClose} testid="note-modal">
       <form onSubmit={submit}>
-        <PillLabel color="#7A5E7A">Note</PillLabel>
+        <PillLabel color={color}>Note</PillLabel>
         <CloseBtn onClose={onClose} />
         <div className="mt-6"><TitleInput value={title} onChange={setTitle} placeholder="Note title" /></div>
         <div className="mt-6">
           <Labeled label="Body">
-            <textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write a quick thought…" rows={6} className={inputCls} data-testid="note-body" />
+            <textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write a quick thought…" rows={8} className={inputCls + " text-base leading-relaxed"} data-testid="note-body" />
           </Labeled>
         </div>
-        <div className="mt-6"><TagRow tag={tag} setTag={setTag} /></div>
-        <div className="mt-6"><ColorRow color={color} setColor={setColor} /></div>
+        <div className="mt-6"><TagRow tag={tag} setTag={setTag} big /></div>
         <Actions onCancel={onClose} saveLabel="Save note" onDelete={onDelete} />
       </form>
     </Backdrop>

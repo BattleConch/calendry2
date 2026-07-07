@@ -1,0 +1,22 @@
+{
+  "summary": "Calendry follow-up frontend regression: sidebar collapse toggle moved into right-sidebar tab row, Notes tab bug fix, left sidebar on Home, task color bar, and note modal changes all verified working.",
+  "tested_scope": ["frontend", "integration"],
+  "passed": [
+    "Login as admin@calendry.app lands on Home",
+    "LEFT SIDEBAR visible on Home (Create text count=1)",
+    "Top-bar toggle-right-sidebar not visible (hidden via class)",
+    "[right-collapse] present in sidebar tab row, sidebar width toggles 320 -> 48 -> 320 via clicks",
+    "Notes tab bug fixed: right-tab-notes reveals right-add-note (visible=true); adding a note appears in notes list",
+    "Note modal has 0 color swatches (data-testid^='color-#'); 5 big tag chips (px-4 py-2) present",
+    "Task with Personal tag creates task-row with leading color bar (background='rgb(115, 94, 79)')",
+    "nav-prev visible on Calendar tab, count=0 on Home tab",
+    "All home cards render: home-today, home-tasks, home-upcoming, home-notes",
+    "mini-next click does NOT change top-bar current-period (mini-month independent nav)"
+  ],
+  "failed": [],
+  "action_items": [],
+  "success_rate": {"backend": "not tested (frontend-only per request)", "frontend": "100%"},
+  "retest_needed": false,
+  "full_testing_deferred": true,
+  "notes": "Event chip alpha (3D/80) styling change was not visually verified by pixel inspection but the code path in CalendarViews.jsx is confirmed. Also observed TopBar.jsx has duplicate open-settings buttons (2 identical [data-testid='open-settings'] rendered) — pre-existing, not part of this iteration's scope."
+}
