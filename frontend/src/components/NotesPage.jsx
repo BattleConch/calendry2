@@ -1,9 +1,14 @@
-import React from "react";
+import React, { useState, useMemo } from "react";
 import { motion } from "framer-motion";
 import { Plus } from "lucide-react";
 import { dayjs } from "@/lib/dates";
+import { DEFAULT_TAGS } from "@/lib/store";
 
 export default function NotesPage({ notes, onCreate, onEdit }) {
+  const [tagId, setTagId] = useState("all");
+  const list = useMemo(() => notes.items.filter((n) =>
+    tagId === "all" ? true : tagId === "none" ? !n.tag : n.tag?.id === tagId,
+  ), [notes.items, tagId]);
   return (
     <div className="flex-1 overflow-y-auto p-10 max-w-6xl mx-auto w-full">
       <div className="flex items-end justify-between mb-8">
@@ -24,13 +29,38 @@ export default function NotesPage({ notes, onCreate, onEdit }) {
       {notes.items.length === 0 ? (
         <div className="text-center text-clay-400 italic py-16">No notes yet. Jot something down.</div>
       ) : (
+        <>
+        <div className="flex gap-2 mb-6 flex-wrap items-center">
+          <span className="text-xs uppercase tracking-widest text-clay-500 mr-1">Tag</span>
+          {[
+            { id: "all", label: "All", color: null },
+            { id: "none", label: "None", color: null },
+            ...DEFAULT_TAGS,
+          ].map((t) => (
+            <button
+              key={t.id}
+              onClick={() => setTagId(t.id)}
+              data-testid={`notes-tag-${t.id}`}
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs transition-all border ${
+                tagId === t.id ? "bg-white text-clay-700" : "border-ivory-300 text-clay-600 hover:border-clay-500"
+              }`}
+              style={tagId === t.id && t.color ? { borderColor: t.color, color: t.color, background: t.color + "12" } : tagId === t.id ? { borderColor: "#4A3F35" } : undefined}
+            >
+              {t.color && <span className="w-1.5 h-1.5 rounded-full" style={{ background: t.color }} />}
+              {t.label}
+            </button>
+          ))}
+        </div>
+        {list.length === 0 ? (
+          <div className="text-center text-clay-400 italic py-16">No notes match this tag.</div>
+        ) : (
         <motion.div
           variants={{ show: { transition: { staggerChildren: 0.04 } } }}
           initial="hidden"
           animate="show"
           className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"
         >
-          {notes.items.map((n) => (
+          {list.map((n) => (
             <motion.button
               key={n.id}
               variants={{
@@ -64,6 +94,8 @@ export default function NotesPage({ notes, onCreate, onEdit }) {
             </motion.button>
           ))}
         </motion.div>
+        )}
+        </>
       )}
     </div>
   );

@@ -1,0 +1,25 @@
+{
+  "summary": "Tag filtering on Tasks and Notes pages verified end-to-end. Login, tag chip visibility, per-tag/None/All filtering, and status+tag combination all work as specified. Notes empty state 'No notes match this tag.' shows correctly. Home tab regression clean; right sidebar tasks/notes render.",
+  "tested_scope": ["frontend", "integration"],
+  "passed": [
+    "Login with admin@calendry.app succeeds",
+    "Created 3 tasks: Personal, Work, Untagged via TaskModal (None chip)",
+    "All 6 tasks tag chips visible (all/none/personal/work/school/health)",
+    "All 3 tasks status chips visible (all/pending/completed)",
+    "tasks-tag-personal shows only Personal task (1 row)",
+    "tasks-tag-work shows only Work task (1 row)",
+    "tasks-tag-none shows only untagged task (1 row)",
+    "tasks-tag-all shows all 3 tasks",
+    "Combining tasks-tag-personal + tasks-filter-completed shows 0 rows with 'Nothing here yet.' empty state",
+    "After toggling Personal task completed, personal+completed filter shows the task (1 row)",
+    "Created 3 notes: Personal, Work, Untagged; all 6 notes tag chips visible",
+    "notes-tag-personal -> 1 card; notes-tag-none -> 1 card; notes-tag-all -> 3 cards",
+    "notes-tag-school shows 'No notes match this tag.' empty state",
+    "Home tab renders with right sidebar showing tasks (Pending/Completed/All) and notes"
+  ],
+  "failed": [],
+  "action_items": [],
+  "success_rate": {"backend": "n/a", "frontend": "100%"},
+  "retest_needed": false,
+  "full_testing_deferred": true
+}

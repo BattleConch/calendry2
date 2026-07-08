@@ -1,7 +1,8 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Plus } from "lucide-react";
 import { dayjs } from "@/lib/dates";
+import { DEFAULT_TAGS } from "@/lib/store";
 
 const FILTERS = [
   { id: "all", label: "All" },
@@ -11,9 +12,12 @@ const FILTERS = [
 
 export default function TasksPage({ tasks, onCreate, onEdit }) {
   const [filter, setFilter] = useState("all");
-  const list = tasks.items.filter((t) =>
-    filter === "all" ? true : filter === "pending" ? !t.completed : t.completed,
-  );
+  const [tagId, setTagId] = useState("all"); // 'all' | 'none' | tag.id
+  const list = useMemo(() => tasks.items.filter((t) => {
+    const statusOk = filter === "all" ? true : filter === "pending" ? !t.completed : t.completed;
+    const tagOk = tagId === "all" ? true : tagId === "none" ? !t.tag : t.tag?.id === tagId;
+    return statusOk && tagOk;
+  }), [tasks.items, filter, tagId]);
 
   return (
     <div className="flex-1 overflow-y-auto p-10 max-w-4xl mx-auto w-full">
@@ -34,11 +38,12 @@ export default function TasksPage({ tasks, onCreate, onEdit }) {
         </button>
       </div>
 
-      <div className="flex gap-2 mb-6">
+      <div className="flex gap-2 mb-3 flex-wrap">
         {FILTERS.map((f) => (
           <button
             key={f.id}
             onClick={() => setFilter(f.id)}
+            data-testid={`tasks-filter-${f.id}`}
             className={`px-4 py-1.5 rounded-full text-sm transition-colors border ${
               filter === f.id
                 ? "bg-white border-clay-700 text-clay-700"
@@ -47,6 +52,22 @@ export default function TasksPage({ tasks, onCreate, onEdit }) {
           >
             {f.label}
           </button>
+        ))}
+      </div>
+
+      <div className="flex gap-2 mb-6 flex-wrap items-center">
+        <span className="text-xs uppercase tracking-widest text-clay-500 mr-1">Tag</span>
+        <TagFilterChip active={tagId === "all"} onClick={() => setTagId("all")} label="All" testid="tasks-tag-all" />
+        <TagFilterChip active={tagId === "none"} onClick={() => setTagId("none")} label="None" testid="tasks-tag-none" />
+        {DEFAULT_TAGS.map((t) => (
+          <TagFilterChip
+            key={t.id}
+            active={tagId === t.id}
+            color={t.color}
+            onClick={() => setTagId(t.id)}
+            label={t.label}
+            testid={`tasks-tag-${t.id}`}
+          />
         ))}
       </div>
 
@@ -113,8 +134,25 @@ export default function TasksPage({ tasks, onCreate, onEdit }) {
       </motion.ul>
 
       {list.length === 0 && (
-        <div className="text-center text-clay-400 italic py-16">Nothing here yet. Add your first task.</div>
+        <div className="text-center text-clay-400 italic py-16">Nothing here yet.</div>
       )}
     </div>
+  );
+}
+
+function TagFilterChip({ active, onClick, label, color, testid }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      data-testid={testid}
+      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs transition-all border ${
+        active ? "bg-white text-clay-700" : "border-ivory-300 text-clay-600 hover:border-clay-500"
+      }`}
+      style={active && color ? { borderColor: color, color, background: color + "12" } : active ? { borderColor: "#4A3F35" } : undefined}
+    >
+      {color && <span className="w-1.5 h-1.5 rounded-full" style={{ background: color }} />}
+      {label}
+    </button>
   );
 }
