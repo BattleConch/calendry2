@@ -108,6 +108,18 @@ let webpackConfig = {
 };
 
 webpackConfig.devServer = (devServerConfig) => {
+  // Allow the Replit proxy (different host) to reach the dev server, and
+  // proxy API calls to the local FastAPI backend so the app works same-origin.
+  devServerConfig.host = "0.0.0.0";
+  devServerConfig.allowedHosts = "all";
+  devServerConfig.proxy = [
+    {
+      context: ["/api"],
+      target: "http://localhost:8001",
+      changeOrigin: true,
+    },
+  ];
+
   // Add health check endpoints if enabled
   if (config.enableHealthCheck && setupHealthEndpoints && healthPluginInstance) {
     const originalSetupMiddlewares = devServerConfig.setupMiddlewares;

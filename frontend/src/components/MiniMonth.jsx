@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, forwardRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { dayjs, monthGrid, isToday, sameDay, startOfWeek } from "@/lib/dates";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useTagsCtx } from "@/lib/tags";
 
 const MiniMonth = forwardRef(function MiniMonth(
   { cursor, view, onSelect, events = [], tasks = [], onCellRef },
@@ -28,25 +29,27 @@ const MiniMonth = forwardRef(function MiniMonth(
     setMonth((m) => m.add(delta, "month"));
   };
 
+  const { getColor } = useTagsCtx();
+
   // Aggregate events / tasks per day (of the currently rendered month) for dot indicators
   const eventDotsByDay = useMemo(() => {
     const map = {};
     events.forEach((e) => {
       const k = dayjs(e.start).format("YYYY-MM-DD");
-      (map[k] = map[k] || []).push({ color: e.color || e.tag?.color || "#735E4F" });
+      (map[k] = map[k] || []).push({ color: getColor(e) });
     });
     return map;
-  }, [events]);
+  }, [events, getColor]);
 
   const taskDotsByDay = useMemo(() => {
     const map = {};
     tasks.forEach((t) => {
       if (!t.due) return;
       const k = dayjs(t.due).format("YYYY-MM-DD");
-      (map[k] = map[k] || []).push({ color: t.tagColor || t.tag?.color || "#735E4F" });
+      (map[k] = map[k] || []).push({ color: getColor(t) });
     });
     return map;
-  }, [tasks]);
+  }, [tasks, getColor]);
 
   return (
     <div

@@ -1,6 +1,6 @@
 import React from "react";
 import { motion } from "framer-motion";
-import { ChevronLeft, ChevronRight, MoreHorizontal, PanelRightClose, PanelRightOpen, LogOut, Settings } from "lucide-react";
+import { ChevronLeft, ChevronRight, MoreHorizontal, PanelRightClose, PanelRightOpen, LogOut, Settings, Tag } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -116,6 +116,16 @@ export default function TopBar({ title, tab, setTab, view, setView, onPrev, onNe
             ))}
           </div>
         )}
+
+        <button
+          onClick={() => setTab("tags")}
+          data-testid="open-my-tags"
+          className={`hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-sm font-medium border transition-colors ${
+            tab === "tags" ? "bg-clay-700 border-clay-700 text-ivory-100" : "border-ivory-300 text-clay-600 hover:border-clay-500 hover:text-clay-700"
+          }`}
+        >
+          <Tag className="w-3.5 h-3.5" /> My Tags
+        </button>
 
         <button
           onClick={onOpenSettings}

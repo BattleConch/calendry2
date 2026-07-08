@@ -8,9 +8,11 @@ import LeftSidebar from "@/components/LeftSidebar";
 import RightSidebar from "@/components/RightSidebar";
 import { DayView, WeekView, MonthView } from "@/components/CalendarViews";
 import { EventModal, TaskModal, NoteModal } from "@/components/ItemModals";
+import ItemDetailPopover from "@/components/ItemDetailPopover";
 import TasksPage from "@/components/TasksPage";
 import NotesPage from "@/components/NotesPage";
 import HomePage from "@/components/HomePage";
+import TagsPage from "@/components/TagsPage";
 import SettingsModal, { loadSettings, saveSettings } from "@/components/SettingsModal";
 
 export default function CalendarApp() {
@@ -23,7 +25,7 @@ export default function CalendarApp() {
 
   const [settings, setSettings] = useState(() => loadSettings(uid));
   const [showSettings, setShowSettings] = useState(false);
-  const [tab, setTab] = useState(settings.defaultTab || "home"); // home | calendar | tasks | notes
+  const [tab, setTab] = useState(settings.defaultTab || "home"); // home | calendar | tasks | notes | tags
   const [view, setView] = useState(settings.defaultView || "week"); // day | week | month
   const [cursor, setCursor] = useState(() => dayjs()); // current date focus
   const [rightOpen, setRightOpen] = useState(true);
@@ -33,9 +35,12 @@ export default function CalendarApp() {
   }, [uid]);
   const updateSettings = (s) => { setSettings(s); saveSettings(uid, s); };
 
-  // Modal state
+  // Modal state (create / edit forms)
   const [modal, setModal] = useState(null); // { kind: 'event'|'task'|'note', data?: item, date?: dayjs, endDate? }
   const [direction, setDirection] = useState(0);
+
+  // Detail popover state — the "click item -> quick view -> edit/delete" flow
+  const [detail, setDetail] = useState(null); // { kind, item, anchorRect }
 
   const openCreate = useCallback(
     (kind, date, endDate) => setModal({ kind, data: null, date: date || cursor, endDate }),
@@ -44,8 +49,22 @@ export default function CalendarApp() {
   const openEdit = useCallback((kind, data) => setModal({ kind, data }), []);
   const closeModal = () => setModal(null);
 
+  const getAnchorRect = (evt) => {
+    if (evt?.currentTarget?.getBoundingClientRect) return evt.currentTarget.getBoundingClientRect();
+    const x = evt?.clientX ?? window.innerWidth / 2;
+    const y = evt?.clientY ?? window.innerHeight / 2;
+    return { top: y, left: x, right: x, bottom: y, width: 0, height: 0 };
+  };
+
+  const openDetail = useCallback((kind, item, evt) => {
+    setDetail({ kind, item, anchorRect: getAnchorRect(evt) });
+  }, []);
+  const closeDetail = () => setDetail(null);
+
+  const collectionFor = (kind) => (kind === "event" ? events : kind === "task" ? tasks : notes);
+
   const title = useMemo(() => {
-    if (tab === "home") return dayjs().format("dddd, MMMM D");
+    if (tab === "home" || tab === "tags") return dayjs().format("dddd, MMMM D");
     if (view === "month" || tab !== "calendar") return cursor.format("MMMM YYYY");
     if (view === "week") return cursor.format("MMMM YYYY");
     return cursor.format("dddd, MMMM D");
@@ -65,6 +84,33 @@ export default function CalendarApp() {
   };
   const goToday = () => { setDirection(0); setCursor(dayjs()); };
 
+  // Drag-to-reschedule handlers (Day/Week hourly grid)
+  const moveEvent = useCallback((id, startIso, endIso) => {
+    events.update(id, { start: startIso, end: endIso });
+  }, [events]);
+  const moveTask = useCallback((id, dueIso) => {
+    tasks.update(id, { due: dueIso });
+  }, [tasks]);
+
+  // Drag-and-drop between days (Month view + all-day rows) — preserves time-of-day.
+  const moveToDay = useCallback((kind, id, day) => {
+    if (kind === "event") {
+      const e = events.items.find((x) => x.id === id);
+      if (!e) return;
+      const start = dayjs(e.start);
+      const end = e.end ? dayjs(e.end) : start.add(1, "hour");
+      const duration = end.diff(start, "minute");
+      const newStart = day.hour(start.hour()).minute(start.minute()).second(0);
+      events.update(id, { start: newStart.toISOString(), end: newStart.add(duration, "minute").toISOString() });
+    } else if (kind === "task") {
+      const t = tasks.items.find((x) => x.id === id);
+      if (!t) return;
+      const due = t.due ? dayjs(t.due) : day;
+      const newDue = day.hour(due.hour()).minute(due.minute()).second(0);
+      tasks.update(id, { due: newDue.toISOString() });
+    }
+  }, [events, tasks]);
+
   return (
     <div className="h-screen w-full flex flex-col bg-ivory-100 text-clay-700 overflow-hidden">
       <TopBar
@@ -81,16 +127,6 @@ export default function CalendarApp() {
       />
 
       <div className="flex-1 flex overflow-hidden">
-        {tab !== "home" && false && (
-          <LeftSidebar
-            cursor={cursor}
-            setCursor={setCursor}
-            openCreate={openCreate}
-            events={events.items}
-            tasks={tasks.items}
-            view={view}
-          />
-        )}
         <LeftSidebar
           cursor={cursor}
           setCursor={setCursor}
@@ -98,6 +134,7 @@ export default function CalendarApp() {
           events={events.items}
           tasks={tasks.items}
           view={view}
+          onOpenDetail={openDetail}
         />
 
         <main className="flex-1 flex flex-col overflow-hidden bg-white relative">
@@ -117,9 +154,7 @@ export default function CalendarApp() {
                   notes={notes.items}
                   cursor={cursor}
                   onCreate={(kind, d) => openCreate(kind, d)}
-                  onEditEvent={(e) => openEdit("event", e)}
-                  onEditTask={(t) => openEdit("task", t)}
-                  onEditNote={(n) => openEdit("note", n)}
+                  onOpenDetail={openDetail}
                   goToTab={(t) => setTab(t)}
                 />
               )}
@@ -129,8 +164,11 @@ export default function CalendarApp() {
                   events={events.items}
                   tasks={tasks.items}
                   onCreate={(d, endD) => openCreate("event", d, endD)}
-                  onEdit={(e) => openEdit("event", e)}
-                  onEditTask={(t) => openEdit("task", t)}
+                  onEdit={openDetail.bind(null, "event")}
+                  onEditTask={openDetail.bind(null, "task")}
+                  onMoveEvent={moveEvent}
+                  onMoveTask={moveTask}
+                  onMoveToDay={moveToDay}
                   onToday={goToday}
                   direction={direction}
                 />
@@ -141,8 +179,11 @@ export default function CalendarApp() {
                   events={events.items}
                   tasks={tasks.items}
                   onCreate={(d, endD) => openCreate("event", d, endD)}
-                  onEdit={(e) => openEdit("event", e)}
-                  onEditTask={(t) => openEdit("task", t)}
+                  onEdit={openDetail.bind(null, "event")}
+                  onEditTask={openDetail.bind(null, "task")}
+                  onMoveEvent={moveEvent}
+                  onMoveTask={moveTask}
+                  onMoveToDay={moveToDay}
                   onToday={goToday}
                   direction={direction}
                 />
@@ -153,25 +194,58 @@ export default function CalendarApp() {
                   events={events.items}
                   tasks={tasks.items}
                   onCreate={(d) => openCreate("event", d)}
-                  onEdit={(e) => openEdit("event", e)}
-                  onEditTask={(t) => openEdit("task", t)}
+                  onEdit={openDetail.bind(null, "event")}
+                  onEditTask={openDetail.bind(null, "task")}
+                  onMoveToDay={moveToDay}
                   onSelectDay={(d) => setCursor(d)}
                   onToday={goToday}
                   direction={direction}
                 />
               )}
               {tab === "tasks" && (
-                <TasksPage tasks={tasks} onCreate={() => openCreate("task")} onEdit={(t) => openEdit("task", t)} />
+                <TasksPage tasks={tasks} onCreate={() => openCreate("task")} onOpenDetail={openDetail} />
               )}
               {tab === "notes" && (
-                <NotesPage notes={notes} onCreate={() => openCreate("note")} onEdit={(n) => openEdit("note", n)} />
+                <NotesPage notes={notes} onCreate={() => openCreate("note")} onOpenDetail={openDetail} />
               )}
+              {tab === "tags" && <TagsPage />}
             </motion.div>
           </AnimatePresence>
         </main>
 
-        <RightSidebar tasks={tasks} notes={notes} onAddTask={() => openCreate("task")} onAddNote={() => openCreate("note")} open={rightOpen} onToggle={() => setRightOpen((v) => !v)} />
+        <RightSidebar
+          tasks={tasks}
+          notes={notes}
+          onAddTask={() => openCreate("task")}
+          onAddNote={() => openCreate("note")}
+          open={rightOpen}
+          onToggle={() => setRightOpen((v) => !v)}
+          onOpenDetail={openDetail}
+        />
       </div>
+
+      <ItemDetailPopover
+        open={!!detail}
+        kind={detail?.kind}
+        item={detail?.item}
+        anchorRect={detail?.anchorRect}
+        onClose={closeDetail}
+        onEdit={() => {
+          const { kind, item } = detail;
+          closeDetail();
+          openEdit(kind, item);
+        }}
+        onDelete={() => {
+          const { kind, item } = detail;
+          collectionFor(kind).remove(item.id);
+          closeDetail();
+        }}
+        onToggleComplete={() => {
+          const { item } = detail;
+          tasks.update(item.id, { completed: !item.completed });
+          setDetail((d) => (d ? { ...d, item: { ...d.item, completed: !d.item.completed } } : d));
+        }}
+      />
 
       <AnimatePresence>
         {showSettings && (

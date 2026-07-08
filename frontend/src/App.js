@@ -1,6 +1,7 @@
 import React from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/lib/auth";
+import { TagsProvider } from "@/lib/tags";
 import AuthPage from "@/pages/AuthPage";
 import CalendarApp from "@/pages/CalendarApp";
 import { Toaster } from "@/components/ui/sonner";
@@ -28,6 +29,7 @@ function AuthOnly({ children }) {
 export default function App() {
   return (
     <AuthProvider>
+      <TagsProvider>
       <BrowserRouter>
         <Routes>
           <Route
@@ -57,6 +59,7 @@ export default function App() {
         </Routes>
       </BrowserRouter>
       <Toaster richColors position="top-right" />
+      </TagsProvider>
     </AuthProvider>
   );
 }

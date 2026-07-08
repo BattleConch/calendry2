@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Plus, ChevronRight } from "lucide-react";
 import { dayjs } from "@/lib/dates";
+import { useTagsCtx } from "@/lib/tags";
 
 const FILTERS = [
   { id: "pending", label: "Pending" },
@@ -9,7 +10,7 @@ const FILTERS = [
   { id: "all", label: "All" },
 ];
 
-export default function RightSidebar({ tasks, notes, onAddTask, onAddNote, open = true, onToggle }) {
+export default function RightSidebar({ tasks, notes, onAddTask, onAddNote, open = true, onToggle, onOpenDetail }) {
   const [tab, setTab] = useState("tasks");
   const [filter, setFilter] = useState("pending");
 
@@ -99,7 +100,12 @@ export default function RightSidebar({ tasks, notes, onAddTask, onAddNote, open 
                 .filter((t) => (filter === "all" ? true : filter === "pending" ? !t.completed : t.completed))
                 .sort((a, b) => Number(!!a.completed) - Number(!!b.completed))
                 .map((t) => (
-                  <TaskRow key={t.id} task={t} onToggle={() => tasks.update(t.id, { completed: !t.completed })} />
+                  <TaskRow
+                    key={t.id}
+                    task={t}
+                    onToggle={() => tasks.update(t.id, { completed: !t.completed })}
+                    onOpen={(ev) => onOpenDetail?.("task", t, ev)}
+                  />
                 ))}
               {tasks.items.filter((t) => (filter === "all" ? true : filter === "pending" ? !t.completed : t.completed)).length === 0 && (
                 <div className="text-center text-xs text-clay-400 py-8 italic">
@@ -126,13 +132,7 @@ export default function RightSidebar({ tasks, notes, onAddTask, onAddNote, open 
             </button>
             <div className="mt-4 flex-1 overflow-y-auto space-y-2">
               {notes.items.slice(0, 30).map((n) => (
-                <div
-                  key={n.id}
-                  className="p-3 rounded-2xl border border-ivory-300 bg-white/60 hover:bg-white transition-colors"
-                >
-                  <div className="text-sm font-medium text-clay-700 truncate">{n.title || "Untitled"}</div>
-                  {n.body && <div className="text-xs text-clay-500 line-clamp-2 mt-1">{n.body}</div>}
-                </div>
+                <NoteRow key={n.id} note={n} onOpen={(ev) => onOpenDetail?.("note", n, ev)} />
               ))}
               {notes.items.length === 0 && (
                 <div className="text-center text-xs text-clay-400 py-8 italic">No notes yet</div>
@@ -147,18 +147,24 @@ export default function RightSidebar({ tasks, notes, onAddTask, onAddNote, open 
   );
 }
 
-function TaskRow({ task, onToggle }) {
+function TaskRow({ task, onToggle, onOpen }) {
+  const { getColor } = useTagsCtx();
+  const color = getColor(task);
   return (
     <motion.div
       layout
-      className="flex items-stretch gap-3 py-2 group relative"
+      className="flex items-stretch gap-3 py-2 group relative rounded-lg pl-2 -ml-2 hover:bg-white/60 transition-colors cursor-pointer"
       data-testid={`task-row-${task.id}`}
+      onClick={onOpen}
+      style={{ borderLeft: `3px solid ${color}` }}
     >
-      <span className="w-1 rounded-full shrink-0" style={{ background: task.tag?.color || task.tagColor || "transparent" }} />
       <button
-        onClick={onToggle}
+        onClick={(e) => {
+          e.stopPropagation();
+          onToggle();
+        }}
         data-testid={`task-toggle-${task.id}`}
-        className={`mt-0.5 w-4 h-4 rounded-md border-2 flex items-center justify-center transition-all
+        className={`mt-0.5 w-4 h-4 rounded-md border-2 flex items-center justify-center transition-all shrink-0
           ${task.completed ? "bg-olive-500 border-olive-500" : "border-ivory-400 group-hover:border-olive-500"}`}
       >
         {task.completed && (
@@ -187,7 +193,22 @@ function TaskRow({ task, onToggle }) {
           </div>
         )}
       </div>
-      {task.tag && task.priority === "___never___" && <span />}
     </motion.div>
+  );
+}
+
+function NoteRow({ note, onOpen }) {
+  const { getColor } = useTagsCtx();
+  const color = getColor(note);
+  return (
+    <div
+      onClick={onOpen}
+      data-testid={`note-row-${note.id}`}
+      className="p-3 rounded-2xl border border-ivory-300 bg-white/60 hover:bg-white transition-colors cursor-pointer relative overflow-hidden pl-4"
+    >
+      <span className="absolute top-0 left-0 h-full w-1" style={{ background: color }} />
+      <div className="text-sm font-medium text-clay-700 truncate">{note.title || "Untitled"}</div>
+      {note.body && <div className="text-xs text-clay-500 line-clamp-2 mt-1">{note.body}</div>}
+    </div>
   );
 }

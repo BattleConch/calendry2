@@ -15,6 +15,14 @@ function write(userId, kind, list) {
   localStorage.setItem(KEY(userId, kind), JSON.stringify(list));
 }
 
+// Exposed so callers that need to make a one-off decision based on whether a
+// collection already has stored data (e.g. seeding defaults) can read
+// directly from storage instead of relying on a hook's render-cycle state,
+// which can be stale for a render or two right after `userId` changes.
+export function readCollection(userId, kind) {
+  return read(userId, kind);
+}
+
 export function useCollection(userId, kind) {
   const [items, setItems] = useState(() => read(userId, kind));
 
@@ -66,13 +74,3 @@ export const DEFAULT_TAGS = [
   { id: "health", label: "Health", color: "#8C7A33" },
 ];
 
-export const EVENT_COLORS = [
-  "#3B82F6",
-  "#E14C48",
-  "#22A55B",
-  "#EFC53F",
-  "#EE7A2A",
-  "#3FB8B8",
-  "#7A78D6",
-  "#D6438A",
-];

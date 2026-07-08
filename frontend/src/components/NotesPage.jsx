@@ -2,13 +2,15 @@ import React, { useState, useMemo } from "react";
 import { motion } from "framer-motion";
 import { Plus } from "lucide-react";
 import { dayjs } from "@/lib/dates";
-import { DEFAULT_TAGS } from "@/lib/store";
+import { useTagsCtx } from "@/lib/tags";
 
-export default function NotesPage({ notes, onCreate, onEdit }) {
+export default function NotesPage({ notes, onCreate, onEdit, onOpenDetail }) {
+  const { tags, getTag, getColor } = useTagsCtx();
   const [tagId, setTagId] = useState("all");
-  const list = useMemo(() => notes.items.filter((n) =>
-    tagId === "all" ? true : tagId === "none" ? !n.tag : n.tag?.id === tagId,
-  ), [notes.items, tagId]);
+  const list = useMemo(() => notes.items.filter((n) => {
+    const t = getTag(n);
+    return tagId === "all" ? true : tagId === "none" ? !t : t?.id === tagId;
+  }), [notes.items, tagId, getTag]);
   return (
     <div className="flex-1 overflow-y-auto p-10 max-w-6xl mx-auto w-full">
       <div className="flex items-end justify-between mb-8">
@@ -35,7 +37,7 @@ export default function NotesPage({ notes, onCreate, onEdit }) {
           {[
             { id: "all", label: "All", color: null },
             { id: "none", label: "None", color: null },
-            ...DEFAULT_TAGS,
+            ...tags,
           ].map((t) => (
             <button
               key={t.id}
@@ -60,39 +62,43 @@ export default function NotesPage({ notes, onCreate, onEdit }) {
           animate="show"
           className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"
         >
-          {list.map((n) => (
-            <motion.button
-              key={n.id}
-              variants={{
-                hidden: { opacity: 0, y: 10 },
-                show: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 300, damping: 24 } },
-              }}
-              whileHover={{ y: -2 }}
-              onClick={() => onEdit(n)}
-              data-testid={`note-card-${n.id}`}
-              className="text-left bg-white border border-ivory-300 rounded-2xl p-5 shadow-[0_1px_0_rgba(74,63,53,0.03),0_10px_30px_-20px_rgba(74,63,53,0.25)] hover:shadow-[0_1px_0_rgba(74,63,53,0.05),0_16px_36px_-20px_rgba(74,63,53,0.3)] transition-all relative overflow-hidden"
-            >
-              <span
-                className="absolute top-0 left-0 h-full w-1"
-                style={{ background: n.color || "#735E4F" }}
-              />
-              <div className="font-serif text-xl text-clay-700 mb-1">{n.title || "Untitled"}</div>
-              {n.body && <div className="text-sm text-clay-500 line-clamp-4 whitespace-pre-line">{n.body}</div>}
-              <div className="flex items-center justify-between mt-4">
-                <div className="text-[11px] uppercase tracking-widest text-clay-400">
-                  {dayjs(n.createdAt).format("MMM D, YYYY")}
+          {list.map((n) => {
+            const color = getColor(n);
+            const tag = getTag(n);
+            return (
+              <motion.button
+                key={n.id}
+                variants={{
+                  hidden: { opacity: 0, y: 10 },
+                  show: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 300, damping: 24 } },
+                }}
+                whileHover={{ y: -2 }}
+                onClick={(ev) => onOpenDetail ? onOpenDetail("note", n, ev) : onEdit(n)}
+                data-testid={`note-card-${n.id}`}
+                className="text-left bg-white border border-ivory-300 rounded-2xl p-5 pl-6 shadow-[0_1px_0_rgba(74,63,53,0.03),0_10px_30px_-20px_rgba(74,63,53,0.25)] hover:shadow-[0_1px_0_rgba(74,63,53,0.05),0_16px_36px_-20px_rgba(74,63,53,0.3)] transition-all relative overflow-hidden"
+              >
+                <span
+                  className="absolute top-0 left-0 h-full w-1.5"
+                  style={{ background: color }}
+                />
+                <div className="font-serif text-xl text-clay-700 mb-1">{n.title || "Untitled"}</div>
+                {n.body && <div className="text-sm text-clay-500 line-clamp-4 whitespace-pre-line">{n.body}</div>}
+                <div className="flex items-center justify-between mt-4">
+                  <div className="text-[11px] uppercase tracking-widest text-clay-400">
+                    {dayjs(n.createdAt).format("MMM D, YYYY")}
+                  </div>
+                  {tag && (
+                    <span
+                      className="text-[10px] px-2 py-0.5 rounded-full font-medium"
+                      style={{ background: color + "1F", color, borderLeft: `2px solid ${color}` }}
+                    >
+                      {tag.label}
+                    </span>
+                  )}
                 </div>
-                {n.tag && (
-                  <span
-                    className="text-[10px] px-2 py-0.5 rounded-full"
-                    style={{ background: (n.tag.color || "#735E4F") + "1A", color: n.tag.color || "#735E4F" }}
-                  >
-                    {n.tag.label}
-                  </span>
-                )}
-              </div>
-            </motion.button>
-          ))}
+              </motion.button>
+            );
+          })}
         </motion.div>
         )}
         </>

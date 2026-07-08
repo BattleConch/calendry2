@@ -4,3 +4,44 @@ expertMode = true
 
 [nix]
 channel = "stable-25_05"
+
+[userenv]
+
+[userenv.shared]
+DB_NAME = "calendry"
+FRONTEND_URL = "https://dd151e3b-0fb8-492e-9640-8386e7502208-00-2be83y0seqwut.picard.replit.dev"
+JWT_SECRET = "3998ec2aa01f3f55fad4fd904034b98b4404132b74f333235f17743fc630f4d7"
+MONGO_URL = "mongodb://127.0.0.1:27017"
+REACT_APP_BACKEND_URL = ""
+
+[workflows]
+runButton = "Project"
+
+[[workflows.workflow]]
+name = "Project"
+mode = "parallel"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Start application"
+
+[[workflows.workflow]]
+name = "Start application"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "bash dev.sh"
+waitForPort = 5000
+
+[workflows.workflow.metadata]
+outputType = "webview"
+
+[[ports]]
+localPort = 5000
+externalPort = 5000
+
+[[ports]]
+localPort = 8001
+externalPort = 80

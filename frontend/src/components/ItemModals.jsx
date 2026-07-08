@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState } from "react";
 import { motion } from "framer-motion";
 import { X, Trash2 } from "lucide-react";
 import { dayjs } from "@/lib/dates";
-import { DEFAULT_TAGS, EVENT_COLORS } from "@/lib/store";
+import { useTagsCtx } from "@/lib/tags";
 
 function Backdrop({ onClose, children, testid }) {
   return (
@@ -120,15 +120,20 @@ function DateTimePicker({ date, time, onDateChange, onTimeChange, showTime = tru
   );
 }
 
-function TagRow({ tag, setTag, big }) {
+// Tag picker — enlarged chips (color options no longer live here: an item's
+// color always comes from its tag now, resolved live from the tags collection).
+function TagRow({ tagId, setTagId }) {
+  const { tags } = useTagsCtx();
   return (
     <div>
       <div className="text-xs uppercase tracking-widest text-clay-500 mb-2">Tag</div>
-      <div className="flex flex-wrap gap-2">
-        <TagChip active={!tag} onClick={() => setTag(null)} big={big}>None</TagChip>
-        {DEFAULT_TAGS.map((t) => (
-          <TagChip key={t.id} active={tag?.id === t.id} onClick={() => setTag(t)} color={t.color} big={big}>
-            <span className="w-2 h-2 rounded-full" style={{ background: t.color }} />
+      <div className="flex flex-wrap gap-2.5">
+        <TagChip active={!tagId} onClick={() => setTagId(null)}>
+          None
+        </TagChip>
+        {tags.map((t) => (
+          <TagChip key={t.id} active={tagId === t.id} onClick={() => setTagId(t.id)} color={t.color}>
+            <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: t.color }} />
             {t.label}
           </TagChip>
         ))}
@@ -137,43 +142,24 @@ function TagRow({ tag, setTag, big }) {
   );
 }
 
-function TagChip({ children, active, onClick, color, big }) {
-  const sizeCls = big
-    ? "px-4 py-2 text-sm gap-2"
-    : "px-3 py-1 text-xs gap-1.5";
+function TagChip({ children, active, onClick, color }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`inline-flex items-center rounded-full transition-all border ${sizeCls} ${
+      className={`inline-flex items-center rounded-full transition-all border px-5 py-2.5 text-sm gap-2.5 font-medium ${
         active ? "bg-white text-clay-700" : "border-ivory-300 text-clay-600 hover:border-clay-500"
       }`}
-      style={active && color ? { borderColor: color, color, background: color + "12" } : active ? { borderColor: "#4A3F35" } : undefined}
+      style={
+        active && color
+          ? { borderLeft: `4px solid ${color}`, borderTop: `1px solid ${color}55`, borderRight: `1px solid ${color}55`, borderBottom: `1px solid ${color}55`, color, background: color + "12" }
+          : active
+          ? { borderColor: "#4A3F35" }
+          : undefined
+      }
     >
       {children}
     </button>
-  );
-}
-
-function ColorRow({ color, setColor }) {
-  return (
-    <div>
-      <div className="text-xs uppercase tracking-widest text-clay-500 mb-2">Color</div>
-      <div className="flex flex-wrap gap-3">
-        {EVENT_COLORS.map((c) => (
-          <button
-            key={c}
-            type="button"
-            onClick={() => setColor(c)}
-            data-testid={`color-${c}`}
-            className={`w-7 h-7 rounded-full transition-transform ${
-              color === c ? "ring-2 ring-clay-700 ring-offset-2 ring-offset-white scale-105" : "hover:scale-110"
-            }`}
-            style={{ background: c }}
-          />
-        ))}
-      </div>
-    </div>
   );
 }
 
@@ -211,6 +197,7 @@ function Actions({ onCancel, onSave, saveLabel = "Save", onDelete }) {
 
 // EVENT MODAL
 export function EventModal({ initial, date, endDate, onClose, onSave, onDelete }) {
+  const { tags } = useTagsCtx();
   const base = initial ? dayjs(initial.start) : date || dayjs();
   const endBase = initial ? dayjs(initial.end) : endDate || base.add(1, "hour");
   const [title, setTitle] = useState(initial?.title || "");
@@ -218,8 +205,8 @@ export function EventModal({ initial, date, endDate, onClose, onSave, onDelete }
   const [start, setStart] = useState(base.format("HH:mm"));
   const [end, setEnd] = useState(endBase.format("HH:mm"));
   const [desc, setDesc] = useState(initial?.description || "");
-  const [tag, setTag] = useState(initial?.tag || DEFAULT_TAGS[0]);
-  const color = tag?.color || "#735E4F";
+  const [tagId, setTagId] = useState(initial?.tagId ?? initial?.tag?.id ?? tags[0]?.id ?? null);
+  const color = tags.find((t) => t.id === tagId)?.color || "#735E4F";
 
   const submit = (e) => {
     e.preventDefault();
@@ -228,8 +215,7 @@ export function EventModal({ initial, date, endDate, onClose, onSave, onDelete }
       start: dayjs(`${dt}T${start}`).toISOString(),
       end: dayjs(`${dt}T${end}`).toISOString(),
       description: desc,
-      tag,
-      color,
+      tagId,
       allDay: false,
     });
   };
@@ -237,7 +223,7 @@ export function EventModal({ initial, date, endDate, onClose, onSave, onDelete }
   return (
     <Backdrop onClose={onClose} testid="event-modal">
       <form onSubmit={submit}>
-        <PillLabel color="#3B82F6">Event</PillLabel>
+        <PillLabel color={color}>Event</PillLabel>
         <CloseBtn onClose={onClose} />
         <div className="mt-6"><TitleInput value={title} onChange={setTitle} placeholder="Add title" /></div>
 
@@ -258,7 +244,7 @@ export function EventModal({ initial, date, endDate, onClose, onSave, onDelete }
           </Labeled>
         </div>
 
-        <div className="mt-6"><TagRow tag={tag} setTag={setTag} big /></div>
+        <div className="mt-6"><TagRow tagId={tagId} setTagId={setTagId} /></div>
         <Actions onCancel={onClose} saveLabel="Save event" onDelete={onDelete} />
       </form>
     </Backdrop>
@@ -272,7 +258,7 @@ export function TaskModal({ initial, date, onClose, onSave, onDelete }) {
   const [dt, setDt] = useState(base.format("YYYY-MM-DD"));
   const [time, setTime] = useState(base.format("HH:mm"));
   const [priority, setPriority] = useState(initial?.priority || "medium");
-  const [tag, setTag] = useState(initial?.tag || null);
+  const [tagId, setTagId] = useState(initial?.tagId ?? initial?.tag?.id ?? null);
 
   const submit = (e) => {
     e.preventDefault();
@@ -280,8 +266,7 @@ export function TaskModal({ initial, date, onClose, onSave, onDelete }) {
       title: title.trim() || "Untitled task",
       due: dayjs(`${dt}T${time}`).toISOString(),
       priority,
-      tag,
-      tagColor: tag?.color,
+      tagId,
       completed: initial?.completed || false,
     });
   };
@@ -309,7 +294,7 @@ export function TaskModal({ initial, date, onClose, onSave, onDelete }) {
           </Labeled>
         </div>
 
-        <div className="mt-6"><TagRow tag={tag} setTag={setTag} big /></div>
+        <div className="mt-6"><TagRow tagId={tagId} setTagId={setTagId} /></div>
         <Actions onCancel={onClose} saveLabel="Save task" onDelete={onDelete} />
       </form>
     </Backdrop>
@@ -318,14 +303,15 @@ export function TaskModal({ initial, date, onClose, onSave, onDelete }) {
 
 // NOTE MODAL
 export function NoteModal({ initial, onClose, onSave, onDelete }) {
+  const { tags } = useTagsCtx();
   const [title, setTitle] = useState(initial?.title || "");
   const [body, setBody] = useState(initial?.body || "");
-  const [tag, setTag] = useState(initial?.tag || DEFAULT_TAGS[0]);
-  const color = tag?.color || "#735E4F";
+  const [tagId, setTagId] = useState(initial?.tagId ?? initial?.tag?.id ?? tags[0]?.id ?? null);
+  const color = tags.find((t) => t.id === tagId)?.color || "#735E4F";
 
   const submit = (e) => {
     e.preventDefault();
-    onSave({ title: title.trim() || "Untitled", body, tag, color });
+    onSave({ title: title.trim() || "Untitled", body, tagId });
   };
 
   return (
@@ -339,7 +325,7 @@ export function NoteModal({ initial, onClose, onSave, onDelete }) {
             <textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write a quick thought…" rows={8} className={inputCls + " text-base leading-relaxed"} data-testid="note-body" />
           </Labeled>
         </div>
-        <div className="mt-6"><TagRow tag={tag} setTag={setTag} big /></div>
+        <div className="mt-6"><TagRow tagId={tagId} setTagId={setTagId} /></div>
         <Actions onCancel={onClose} saveLabel="Save note" onDelete={onDelete} />
       </form>
     </Backdrop>

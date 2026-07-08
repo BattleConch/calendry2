@@ -3,9 +3,11 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Plus, Calendar as CalIcon, CheckSquare, StickyNote } from "lucide-react";
 import { dayjs } from "@/lib/dates";
 import MiniMonth from "@/components/MiniMonth";
+import { useTagsCtx } from "@/lib/tags";
 
-export default function LeftSidebar({ cursor, setCursor, openCreate, events, tasks = [], view }) {
+export default function LeftSidebar({ cursor, setCursor, openCreate, events, tasks = [], view, onOpenDetail }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const { getColor } = useTagsCtx();
 
   const upcoming = events
     .filter((e) => dayjs(e.start).isAfter(dayjs().startOf("day")))
@@ -69,12 +71,16 @@ export default function LeftSidebar({ cursor, setCursor, openCreate, events, tas
             {upcoming.map((e) => (
               <li
                 key={e.id}
-                className="text-sm text-clay-700 flex items-start gap-2 group cursor-pointer"
-                onClick={() => setCursor(dayjs(e.start))}
+                className="text-sm text-clay-700 flex items-start gap-2 group cursor-pointer rounded-lg -mx-1 px-1 py-0.5 hover:bg-ivory-200/60 transition-colors"
+                onClick={(ev) => {
+                  setCursor(dayjs(e.start));
+                  onOpenDetail?.("event", e, ev);
+                }}
+                data-testid={`sidebar-upcoming-${e.id}`}
               >
                 <span
                   className="w-1.5 h-1.5 rounded-full mt-1.5 shrink-0"
-                  style={{ backgroundColor: e.color || "#735E4F" }}
+                  style={{ backgroundColor: getColor(e) }}
                 />
                 <div className="min-w-0">
                   <div className="truncate font-medium group-hover:text-clay-800">{e.title}</div>
