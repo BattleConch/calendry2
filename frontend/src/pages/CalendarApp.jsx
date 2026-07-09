@@ -14,6 +14,7 @@ import NotesPage from "@/components/NotesPage";
 import HomePage from "@/components/HomePage";
 import TagsPage from "@/components/TagsPage";
 import SettingsModal, { loadSettings, saveSettings } from "@/components/SettingsModal";
+import { api } from "@/lib/api";
 
 export default function CalendarApp() {
   const { user } = useAuth();
@@ -34,6 +35,46 @@ export default function CalendarApp() {
     setSettings(loadSettings(uid));
   }, [uid]);
   const updateSettings = (s) => { setSettings(s); saveSettings(uid, s); };
+
+  // Google Calendar two-way sync: push local events Google hasn't seen yet
+  // (no googleEventId), pull anything new from Google, merge both into the
+  // local events store. See backend/server.py's /integrations endpoints.
+  const syncGoogleCalendar = useCallback(async () => {
+    const { data } = await api.post("/integrations/google-calendar/sync", {
+      events: events.items.map((e) => ({
+        id: e.id,
+        title: e.title,
+        start: e.start,
+        end: e.end,
+        description: e.description || "",
+        googleEventId: e.googleEventId || null,
+      })),
+    });
+    events.setItems((prev) => {
+      let next = prev;
+      if (data.pushed?.length) {
+        const map = Object.fromEntries(data.pushed.map((p) => [p.localId, p.googleEventId]));
+        next = next.map((e) => (map[e.id] ? { ...e, googleEventId: map[e.id] } : e));
+      }
+      if (data.pulled?.length) {
+        const known = new Set(next.map((e) => e.googleEventId).filter(Boolean));
+        const additions = data.pulled
+          .filter((p) => !known.has(p.googleEventId))
+          .map((p) => ({
+            id: crypto.randomUUID(),
+            createdAt: new Date().toISOString(),
+            title: p.title,
+            start: p.start,
+            end: p.end,
+            description: p.description,
+            googleEventId: p.googleEventId,
+          }));
+        next = [...additions, ...next];
+      }
+      return next;
+    });
+    return data;
+  }, [events]);
 
   // Modal state (create / edit forms)
   const [modal, setModal] = useState(null); // { kind: 'event'|'task'|'note', data?: item, date?: dayjs, endDate? }
@@ -249,7 +290,12 @@ export default function CalendarApp() {
 
       <AnimatePresence>
         {showSettings && (
-          <SettingsModal settings={settings} onChange={updateSettings} onClose={() => setShowSettings(false)} />
+          <SettingsModal
+            settings={settings}
+            onChange={updateSettings}
+            onClose={() => setShowSettings(false)}
+            onSyncGoogleCalendar={syncGoogleCalendar}
+          />
         )}
       </AnimatePresence>
 

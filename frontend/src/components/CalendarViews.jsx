@@ -261,19 +261,30 @@ export function MonthView({ cursor, events, tasks, onCreate, onEdit, onEditTask,
                       )}
                     </div>
                     <div className="mt-1 space-y-1">
-                      {tks.slice(0, 2).map((tk) => (
-                        <TaskPill key={tk.id} t={tk} onClick={onEditTask} draggableDnd />
-                      ))}
-                      {list.slice(0, 3 - Math.min(tks.length, 2)).map((e) => (
-                        <EventChip key={e.id} e={e} onClick={onEdit} compact draggableDnd />
-                      ))}
-                      {(list.length + tks.length) > 3 && (
-                        <OverflowIndicator
-                          items={[...tks.slice(2), ...list.slice(3 - Math.min(tks.length, 2))]}
-                          count={list.length + tks.length - 3}
-                          onSelectDay={() => onSelectDay?.(d)}
-                        />
-                      )}
+                      {(() => {
+                        const shownTasks = Math.min(tks.length, 2);
+                        const shownEvents = Math.min(list.length, Math.max(0, 3 - shownTasks));
+                        const hiddenTasks = tks.slice(shownTasks);
+                        const hiddenEvents = list.slice(shownEvents);
+                        const hiddenCount = hiddenTasks.length + hiddenEvents.length;
+                        return (
+                          <>
+                            {tks.slice(0, shownTasks).map((tk) => (
+                              <TaskPill key={tk.id} t={tk} onClick={onEditTask} draggableDnd />
+                            ))}
+                            {list.slice(0, shownEvents).map((e) => (
+                              <EventChip key={e.id} e={e} onClick={onEdit} compact draggableDnd />
+                            ))}
+                            {hiddenCount > 0 && (
+                              <OverflowIndicator
+                                items={[...hiddenTasks, ...hiddenEvents]}
+                                count={hiddenCount}
+                                onSelectDay={() => onSelectDay?.(d)}
+                              />
+                            )}
+                          </>
+                        );
+                      })()}
                     </div>
                   </motion.div>
                 );

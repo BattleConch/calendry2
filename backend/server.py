@@ -17,6 +17,8 @@ from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, EmailStr, Field
 
+import google_calendar as gcal
+
 
 # ---- Config ----
 JWT_ALGORITHM = "HS256"
@@ -26,6 +28,14 @@ FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:3000")
 mongo_url = os.environ["MONGO_URL"]
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ["DB_NAME"]]
+
+# The Google Calendar connector is authorized once per Repl (one Google
+# account), not per app user. Scoping calendar sync to a single designated
+# app user avoids one user's browser reading/writing another user's events
+# through what would otherwise be a shared, unscoped calendar connection.
+GOOGLE_CALENDAR_OWNER_EMAIL = os.environ.get(
+    "GOOGLE_CALENDAR_OWNER_EMAIL", os.environ.get("ADMIN_EMAIL", "admin@calendry.app")
+).lower()
 
 app = FastAPI(title="Calendry API")
 api = APIRouter(prefix="/api")
@@ -108,6 +118,19 @@ class LoginIn(BaseModel):
     password: str
 
 
+class SyncEventIn(BaseModel):
+    id: str
+    title: str = "Untitled"
+    start: str
+    end: str
+    description: Optional[str] = ""
+    googleEventId: Optional[str] = None
+
+
+class SyncIn(BaseModel):
+    events: list[SyncEventIn] = []
+
+
 # ---- Routes ----
 @api.get("/")
 async def root():
@@ -159,6 +182,78 @@ async def logout(response: Response):
 @api.get("/auth/me")
 async def me(user: dict = Depends(get_current_user)):
     return user
+
+
+# ---- Google Calendar two-way sync ----
+# Events themselves stay in the frontend's per-user localStorage (see
+# frontend/src/lib/store.js); this endpoint is a stateless bridge: the client
+# sends its current events, we push the ones Google hasn't seen yet (no
+# googleEventId) and pull back anything on the user's Google Calendar that
+# isn't already known locally (matched by googleEventId), for the frontend to
+# merge into its own store.
+def _require_calendar_owner(user: dict):
+    if user["email"].lower() != GOOGLE_CALENDAR_OWNER_EMAIL:
+        raise HTTPException(
+            status_code=403,
+            detail="Google Calendar is connected to this Repl's single Google account, "
+            "not per-user — only the designated calendar owner account can sync.",
+        )
+
+
+@api.get("/integrations/google-calendar/status")
+async def google_calendar_status(user: dict = Depends(get_current_user)):
+    if user["email"].lower() != GOOGLE_CALENDAR_OWNER_EMAIL:
+        return {"connected": False, "owner": False}
+    return {"connected": gcal.is_connected(), "owner": True}
+
+
+@api.post("/integrations/google-calendar/sync")
+async def google_calendar_sync(payload: SyncIn, user: dict = Depends(get_current_user)):
+    _require_calendar_owner(user)
+    if not gcal.is_connected():
+        raise HTTPException(status_code=409, detail="Google Calendar is not connected")
+
+    pushed = []
+    failed = []
+    for ev in payload.events:
+        if ev.googleEventId:
+            continue
+        try:
+            created = gcal.create_event(ev.title, ev.start, ev.end, ev.description or "")
+            pushed.append({"localId": ev.id, "googleEventId": created["id"]})
+        except Exception:
+            logger.exception("Failed to push event %s to Google Calendar", ev.id)
+            failed.append({"localId": ev.id, "reason": "push_failed"})
+
+    known_google_ids = {ev.googleEventId for ev in payload.events if ev.googleEventId}
+    known_google_ids.update(p["googleEventId"] for p in pushed)
+
+    now = datetime.now(timezone.utc)
+    time_min = (now - timedelta(days=30)).isoformat()
+    time_max = (now + timedelta(days=180)).isoformat()
+    try:
+        remote_events = gcal.list_events(time_min, time_max)
+    except Exception as e:
+        logger.exception("Failed to pull events from Google Calendar")
+        raise HTTPException(status_code=502, detail="Could not reach Google Calendar to pull events") from e
+
+    pulled = []
+    for remote in remote_events:
+        if remote.get("id") in known_google_ids:
+            continue
+        start = remote.get("start", {}).get("dateTime") or remote.get("start", {}).get("date")
+        end = remote.get("end", {}).get("dateTime") or remote.get("end", {}).get("date")
+        if not start or not end:
+            continue
+        pulled.append({
+            "title": remote.get("summary") or "Untitled",
+            "start": start,
+            "end": end,
+            "description": remote.get("description") or "",
+            "googleEventId": remote.get("id"),
+        })
+
+    return {"pushed": pushed, "pulled": pulled, "failed": failed}
 
 
 app.include_router(api)

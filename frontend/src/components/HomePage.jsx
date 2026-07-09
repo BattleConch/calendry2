@@ -123,6 +123,15 @@ export default function HomePage({ events, tasks, notes, cursor, onCreate, onOpe
                 </button>
               );
             })}
+            {pendingAll.length > pending.length && (
+              <button
+                onClick={() => goToTab("tasks")}
+                data-testid="home-tasks-more"
+                className="w-full text-left text-xs text-clay-500 hover:text-clay-700 pl-2.5 py-1 transition-colors"
+              >
+                +{pendingAll.length - pending.length} more
+              </button>
+            )}
             <button
               onClick={() => onCreate("task")}
               data-testid="home-add-task"
