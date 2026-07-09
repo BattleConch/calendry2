@@ -23,6 +23,33 @@ function contrastText(hex) {
   return lum > 0.62 ? "#3A3128" : "#FDFBF8";
 }
 
+// Fallback shown on Month cells / any dense list when there are more items
+// than fit: a row of small colored dots (one per hidden item, capped) plus a
+// "+N more" label. Clicking jumps into the day so the user can see everything.
+function OverflowIndicator({ items, count, onSelectDay }) {
+  const { getColor } = useTagsCtx();
+  const dots = items.slice(0, 6);
+  return (
+    <button
+      type="button"
+      onClick={(ev) => {
+        ev.stopPropagation();
+        onSelectDay?.();
+      }}
+      data-testid="month-overflow"
+      className="w-full flex items-center gap-1 pl-1 text-[10px] text-clay-500 hover:text-clay-700 transition-colors"
+      title={items.map((it) => it.title).join(", ")}
+    >
+      <span className="flex items-center gap-0.5">
+        {dots.map((it) => (
+          <span key={it.id} className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: getColor(it) }} />
+        ))}
+      </span>
+      <span>+{count} more</span>
+    </button>
+  );
+}
+
 function EventChip({ e, onClick, style, compact, draggableDnd, onDragHandleDown }) {
   const { getColor } = useTagsCtx();
   const bg = getColor(e);
@@ -241,7 +268,11 @@ export function MonthView({ cursor, events, tasks, onCreate, onEdit, onEditTask,
                         <EventChip key={e.id} e={e} onClick={onEdit} compact draggableDnd />
                       ))}
                       {(list.length + tks.length) > 3 && (
-                        <div className="text-[10px] text-clay-500 pl-1">+{list.length + tks.length - 3} more</div>
+                        <OverflowIndicator
+                          items={[...tks.slice(2), ...list.slice(3 - Math.min(tks.length, 2))]}
+                          count={list.length + tks.length - 3}
+                          onSelectDay={() => onSelectDay?.(d)}
+                        />
                       )}
                     </div>
                   </motion.div>

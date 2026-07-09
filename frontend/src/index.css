@@ -166,13 +166,87 @@ html[data-theme="dark"] .text-ivory-100{ color: #10141C !important; }
 html[data-theme="dark"] ::-webkit-scrollbar-thumb { background: #262E3B; }
 html[data-theme="dark"] .app-topbar    { background-color: rgba(7, 9, 13, 0.94) !important; }
 
-/* Shared helper: muted input backgrounds on dark/dusk themes */
+/* Sage theme – soft botanical light mode (green undertone, distinct from warm/light) */
+html[data-theme="sage"] body { background-color: #F1F4EE; color: #263426; }
+html[data-theme="sage"] .bg-ivory-50  { background-color: #FFFFFF !important; }
+html[data-theme="sage"] .bg-ivory-100 { background-color: #F1F4EE !important; }
+html[data-theme="sage"] .bg-ivory-200 { background-color: #E7EDDF !important; }
+html[data-theme="sage"] .bg-ivory-300 { background-color: #D6E0C9 !important; }
+html[data-theme="sage"] .border-ivory-200 { border-color: #E7EDDF !important; }
+html[data-theme="sage"] .border-ivory-300 { border-color: #CBD8BB !important; }
+html[data-theme="sage"] .bg-white     { background-color: #FFFFFF !important; }
+html[data-theme="sage"] .text-clay-700 { color: #263426 !important; }
+html[data-theme="sage"] .text-clay-800 { color: #142014 !important; }
+html[data-theme="sage"] .text-clay-600 { color: #45573F !important; }
+html[data-theme="sage"] .text-clay-500 { color: #6B7F63 !important; }
+html[data-theme="sage"] .text-clay-400 { color: #95A88C !important; }
+html[data-theme="sage"] .bg-clay-700   { background-color: #4F6B43 !important; }
+html[data-theme="sage"] .text-ivory-100{ color: #FFFFFF !important; }
+
+/* Mono theme – primarily black & grey, no warm/cool tint */
+html[data-theme="mono"] body { background-color: #121212; color: #EDEDED; }
+html[data-theme="mono"] .bg-ivory-50  { background-color: #1B1B1B !important; }
+html[data-theme="mono"] .bg-ivory-100 { background-color: #121212 !important; }
+html[data-theme="mono"] .bg-ivory-200 { background-color: #1F1F1F !important; }
+html[data-theme="mono"] .bg-ivory-300 { background-color: #2C2C2C !important; }
+html[data-theme="mono"] .border-ivory-200 { border-color: #1F1F1F !important; }
+html[data-theme="mono"] .border-ivory-300 { border-color: #2C2C2C !important; }
+html[data-theme="mono"] .bg-white      { background-color: #1B1B1B !important; }
+html[data-theme="mono"] .text-clay-700 { color: #EDEDED !important; }
+html[data-theme="mono"] .text-clay-800 { color: #FAFAFA !important; }
+html[data-theme="mono"] .text-clay-600 { color: #C2C2C2 !important; }
+html[data-theme="mono"] .text-clay-500 { color: #969696 !important; }
+html[data-theme="mono"] .text-clay-400 { color: #6E6E6E !important; }
+html[data-theme="mono"] .bg-clay-700   { background-color: #9A9A9A !important; }
+html[data-theme="mono"] .text-ivory-100{ color: #121212 !important; }
+html[data-theme="mono"] ::-webkit-scrollbar-thumb { background: #2C2C2C; }
+html[data-theme="mono"] .app-topbar    { background-color: rgba(5, 5, 5, 0.94) !important; }
+
+/* Shared helper: muted input backgrounds on dark-family themes */
 html[data-theme="dark"] input,
 html[data-theme="dark"] textarea,
 html[data-theme="dark"] select,
 html[data-theme="dusk"] input,
 html[data-theme="dusk"] textarea,
-html[data-theme="dusk"] select {
+html[data-theme="dusk"] select,
+html[data-theme="mono"] input,
+html[data-theme="mono"] textarea,
+html[data-theme="mono"] select {
   background-color: transparent;
   color: inherit;
 }
+
+/* Translucent "glass" surfaces (bg-white bg-opacity-NN, bg-ivory bg-opacity-NN)
+   are hand-picked to sit on a light body; on dark-family themes they stayed
+   pale and washed out against the dark surroundings. Re-tint them dark. */
+html[data-theme="dusk"] .bg-white\/70,
+html[data-theme="dark"] .bg-white\/70,
+html[data-theme="mono"] .bg-white\/70 { background-color: rgba(255, 255, 255, 0.06) !important; }
+
+html[data-theme="dusk"] .bg-white\/90,
+html[data-theme="dark"] .bg-white\/90,
+html[data-theme="mono"] .bg-white\/90 { background-color: rgba(255, 255, 255, 0.10) !important; }
+
+html[data-theme="dusk"] .bg-white\/60,
+html[data-theme="dark"] .bg-white\/60,
+html[data-theme="mono"] .bg-white\/60 { background-color: rgba(255, 255, 255, 0.06) !important; }
+
+html[data-theme="dusk"] .hover\:bg-white\/60:hover,
+html[data-theme="dark"] .hover\:bg-white\/60:hover,
+html[data-theme="mono"] .hover\:bg-white\/60:hover { background-color: rgba(255, 255, 255, 0.08) !important; }
+
+html[data-theme="dusk"] .hover\:bg-white:hover,
+html[data-theme="dark"] .hover\:bg-white:hover,
+html[data-theme="mono"] .hover\:bg-white:hover { background-color: rgba(255, 255, 255, 0.10) !important; }
+
+html[data-theme="dusk"] .bg-ivory-100\/50,
+html[data-theme="dark"] .bg-ivory-100\/50,
+html[data-theme="mono"] .bg-ivory-100\/50 { background-color: rgba(255, 255, 255, 0.04) !important; }
+
+html[data-theme="dusk"] .bg-ivory-100\/60,
+html[data-theme="dark"] .bg-ivory-100\/60,
+html[data-theme="mono"] .bg-ivory-100\/60 { background-color: rgba(255, 255, 255, 0.05) !important; }
+
+html[data-theme="dusk"] .bg-ivory-200\/60,
+html[data-theme="dark"] .bg-ivory-200\/60,
+html[data-theme="mono"] .bg-ivory-200\/60 { background-color: rgba(255, 255, 255, 0.06) !important; }

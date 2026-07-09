@@ -208,7 +208,7 @@ function NoteRow({ note, onOpen }) {
     >
       <span className="absolute top-0 left-0 h-full w-1" style={{ background: color }} />
       <div className="text-sm font-medium text-clay-700 truncate">{note.title || "Untitled"}</div>
-      {note.body && <div className="text-xs text-clay-500 line-clamp-2 mt-1">{note.body}</div>}
+      {note.body && <div className="text-xs text-clay-500 line-clamp-2 mt-1 break-words whitespace-pre-line">{note.body}</div>}
     </div>
   );
 }

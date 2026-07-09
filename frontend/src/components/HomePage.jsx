@@ -52,11 +52,14 @@ export default function HomePage({ events, tasks, notes, cursor, onCreate, onOpe
 
   const now = dayjs();
   const greet = now.hour() < 5 ? "Still up" : now.hour() < 12 ? "Good morning" : now.hour() < 18 ? "Good afternoon" : "Good evening";
-  const todayEvents = events.filter((e) => sameDay(e.start, now)).sort((a, b) => new Date(a.start) - new Date(b.start));
-  const upcoming    = events.filter((e) => dayjs(e.start).isAfter(now)).sort((a, b) => new Date(a.start) - new Date(b.start)).slice(0, 5);
-  const pending     = tasks.filter((t) => !t.completed).slice(0, 6);
-  const recentNotes = notes.slice(0, 4);
-  const days        = weekDays(now);
+  const todayEvents     = events.filter((e) => sameDay(e.start, now)).sort((a, b) => new Date(a.start) - new Date(b.start));
+  const upcomingAll     = events.filter((e) => dayjs(e.start).isAfter(now)).sort((a, b) => new Date(a.start) - new Date(b.start));
+  const upcoming        = upcomingAll.slice(0, 5);
+  const pendingAll      = tasks.filter((t) => !t.completed);
+  const pending         = pendingAll.slice(0, 6);
+  const recentNotesAll  = notes;
+  const recentNotes     = recentNotesAll.slice(0, 4);
+  const days            = weekDays(now);
 
   const commitLayout = (next) => {
     setLayout(next);
@@ -150,6 +153,15 @@ export default function HomePage({ events, tasks, notes, cursor, onCreate, onOpe
                 </div>
               </button>
             ))}
+            {upcomingAll.length > upcoming.length && (
+              <button
+                onClick={() => goToTab("calendar")}
+                data-testid="home-upcoming-more"
+                className="w-full text-left text-xs text-clay-500 hover:text-clay-700 transition-colors"
+              >
+                +{upcomingAll.length - upcoming.length} more
+              </button>
+            )}
           </div>
         ),
       },
@@ -171,6 +183,15 @@ export default function HomePage({ events, tasks, notes, cursor, onCreate, onOpe
                 {n.body && <div className="text-xs text-clay-500 line-clamp-2 mt-1">{n.body}</div>}
               </button>
             ))}
+            {recentNotesAll.length > recentNotes.length && (
+              <button
+                onClick={() => goToTab("notes")}
+                data-testid="home-notes-more"
+                className="rounded-2xl border-2 border-dashed border-ivory-300 text-clay-500 hover:border-clay-500 hover:text-clay-700 p-4 text-sm flex items-center justify-center transition-colors"
+              >
+                +{recentNotesAll.length - recentNotes.length} more
+              </button>
+            )}
           </div>
         ),
       },
@@ -211,6 +232,23 @@ export default function HomePage({ events, tasks, notes, cursor, onCreate, onOpe
                           </button>
                         );
                       })}
+                      {list.length > 2 && (
+                        <button
+                          onClick={(ev) => {
+                            ev.stopPropagation();
+                            goToTab("calendar");
+                          }}
+                          data-testid={`home-week-more-${d.format("YYYY-MM-DD")}`}
+                          className="w-full flex items-center gap-1 text-[9px] text-clay-500 hover:text-clay-700 transition-colors"
+                        >
+                          <span className="flex items-center gap-0.5">
+                            {list.slice(2, 6).map((e) => (
+                              <span key={e.id} className="w-1 h-1 rounded-full shrink-0" style={{ background: getColor(e) }} />
+                            ))}
+                          </span>
+                          +{list.length - 2}
+                        </button>
+                      )}
                     </div>
                   </div>
                 );

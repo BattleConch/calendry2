@@ -1,6 +1,6 @@
 import React, { useEffect } from "react";
 import { motion } from "framer-motion";
-import { X, Sun, Sunset, Moon } from "lucide-react";
+import { X, Sun, Sunset, Moon, Circle, Leaf } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 
 const SETTINGS_KEY = (uid) => `calendry.v1.${uid || "anon"}.settings`;
@@ -9,7 +9,7 @@ export const defaultSettings = {
   defaultTab: "home",
   defaultView: "week",
   accent: "#4A3F35",
-  theme: "warm",       // 'warm' | 'light' | 'dusk' | 'dark'
+  theme: "warm",       // 'warm' | 'light' | 'sage' | 'dusk' | 'dark' | 'mono'
   showWeekends: true,
   compactMode: false,
   startWeekOn: "sun",  // 'sun' | 'mon'
@@ -35,10 +35,12 @@ function applyTheme(theme) {
 const ACCENTS = ["#4A3F35", "#617A4D", "#A8734A", "#7A5E7A", "#547A82", "#A35C65"];
 
 const THEMES = [
-  { id: "warm",  label: "Warm",  desc: "Ivory & clay",   Icon: Sun    },
-  { id: "light", label: "Light", desc: "Clean & bright",  Icon: Sun    },
-  { id: "dusk",  label: "Dusk",  desc: "Amber evenings", Icon: Sunset },
-  { id: "dark",  label: "Dark",  desc: "Deep & quiet",   Icon: Moon   },
+  { id: "warm",  label: "Warm",  desc: "Ivory & clay",     Icon: Sun    },
+  { id: "light", label: "Light", desc: "Cool & bright",    Icon: Sun    },
+  { id: "sage",  label: "Sage",  desc: "Soft botanical",   Icon: Leaf   },
+  { id: "dusk",  label: "Dusk",  desc: "Plum evenings",    Icon: Sunset },
+  { id: "dark",  label: "Dark",  desc: "Cool slate night", Icon: Moon   },
+  { id: "mono",  label: "Mono",  desc: "Black & grey",     Icon: Circle },
 ];
 
 export default function SettingsModal({ settings, onChange, onClose }) {
@@ -86,7 +88,7 @@ export default function SettingsModal({ settings, onChange, onClose }) {
 
         {/* Theme */}
         <Row label="Theme">
-          <div className="flex gap-2">
+          <div className="flex gap-2 flex-wrap">
             {THEMES.map(({ id, label, desc, Icon }) => {
               const active = (settings.theme || "warm") === id;
               return (
