@@ -553,8 +553,8 @@ function HourGrid({ days, events, tasks, onCreate, onEdit, onEditTask, onMoveEve
                 style={{
                   top: ghostProps.top,
                   height: ghostProps.height,
-                  borderColor: "rgba(74,63,53,0.5)",
-                  background: "rgba(74,63,53,0.06)",
+                  borderColor: "color-mix(in srgb, var(--clay-700) 50%, transparent)",
+                  backgroundColor: "color-mix(in srgb, var(--clay-700) 6%, transparent)",
                 }}
               />
             )}

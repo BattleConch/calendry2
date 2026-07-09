@@ -171,7 +171,7 @@ function TagChip({ children, active, onClick, color }) {
         active && color
           ? { borderLeft: `4px solid ${color}`, borderTop: `1px solid ${color}55`, borderRight: `1px solid ${color}55`, borderBottom: `1px solid ${color}55`, color, background: color + "12" }
           : active
-          ? { borderColor: "#4A3F35" }
+          ? { borderColor: "var(--clay-700)" }
           : undefined
       }
     >

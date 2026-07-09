@@ -46,7 +46,7 @@ export default function NotesPage({ notes, onCreate, onEdit, onOpenDetail }) {
               className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs transition-all border ${
                 tagId === t.id ? "bg-white text-clay-700" : "border-ivory-300 text-clay-600 hover:border-clay-500"
               }`}
-              style={tagId === t.id && t.color ? { borderColor: t.color, color: t.color, background: t.color + "12" } : tagId === t.id ? { borderColor: "#4A3F35" } : undefined}
+              style={tagId === t.id && t.color ? { borderColor: t.color, color: t.color, background: t.color + "12" } : tagId === t.id ? { borderColor: "var(--clay-700)" } : undefined}
             >
               {t.color && <span className="w-1.5 h-1.5 rounded-full" style={{ background: t.color }} />}
               {t.label}

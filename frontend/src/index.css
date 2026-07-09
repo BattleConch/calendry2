@@ -96,6 +96,19 @@ input[type="time"] {
   color: var(--clay-700);
 }
 
+/* The browser draws the date/time picker's calendar/clock glyph as a solid
+   dark icon baked into the OS theme — on dark-family themes it turns near-
+   invisible against the now-dark input background. Invert it so it reads as
+   a light symbol instead. */
+html[data-theme="dusk"] input[type="date"]::-webkit-calendar-picker-indicator,
+html[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator,
+html[data-theme="mono"] input[type="date"]::-webkit-calendar-picker-indicator,
+html[data-theme="dusk"] input[type="time"]::-webkit-calendar-picker-indicator,
+html[data-theme="dark"] input[type="time"]::-webkit-calendar-picker-indicator,
+html[data-theme="mono"] input[type="time"]::-webkit-calendar-picker-indicator {
+  filter: invert(1) brightness(1.6);
+}
+
 /* Animate underline for tabs */
 .tab-underline {
   position: absolute;
@@ -143,6 +156,7 @@ html[data-theme="dusk"] .text-clay-600 { color: #D9C2CE !important; }
 html[data-theme="dusk"] .text-clay-500 { color: #BC9FAE !important; }
 html[data-theme="dusk"] .text-clay-400 { color: #9C8291 !important; }
 html[data-theme="dusk"] .bg-clay-700   { background-color: #B8618C !important; }
+html[data-theme="dusk"] .border-clay-700 { border-color: #B8618C !important; }
 html[data-theme="dusk"] .text-ivory-100{ color: #221420 !important; }
 html[data-theme="dusk"] ::-webkit-scrollbar-thumb { background: #3E2739; }
 html[data-theme="dusk"] .app-topbar    { background-color: rgba(19, 10, 18, 0.94) !important; }
@@ -162,6 +176,7 @@ html[data-theme="dark"] .text-clay-600 { color: #C7CEDA !important; }
 html[data-theme="dark"] .text-clay-500 { color: #9BA4B4 !important; }
 html[data-theme="dark"] .text-clay-400 { color: #6E7789 !important; }
 html[data-theme="dark"] .bg-clay-700   { background-color: #7C93C8 !important; }
+html[data-theme="dark"] .border-clay-700 { border-color: #7C93C8 !important; }
 html[data-theme="dark"] .text-ivory-100{ color: #10141C !important; }
 html[data-theme="dark"] ::-webkit-scrollbar-thumb { background: #262E3B; }
 html[data-theme="dark"] .app-topbar    { background-color: rgba(7, 9, 13, 0.94) !important; }
@@ -198,9 +213,46 @@ html[data-theme="mono"] .text-clay-600 { color: #C2C2C2 !important; }
 html[data-theme="mono"] .text-clay-500 { color: #969696 !important; }
 html[data-theme="mono"] .text-clay-400 { color: #6E6E6E !important; }
 html[data-theme="mono"] .bg-clay-700   { background-color: #9A9A9A !important; }
+html[data-theme="mono"] .border-clay-700 { border-color: #9A9A9A !important; }
 html[data-theme="mono"] .text-ivory-100{ color: #121212 !important; }
 html[data-theme="mono"] ::-webkit-scrollbar-thumb { background: #2C2C2C; }
 html[data-theme="mono"] .app-topbar    { background-color: rgba(5, 5, 5, 0.94) !important; }
+
+/* Re-point the shared --clay-700/--clay-600 variables themselves on dark-
+   family themes, so inline styles (drag ghosts, active-chip borders, etc.)
+   that read var(--clay-700) directly — not just the .text-/.bg- classes —
+   also flip to a light, legible tone instead of staying near-black. */
+html[data-theme="dusk"] { --clay-700: #F5E7EF; --clay-600: #D9C2CE; }
+html[data-theme="dark"] { --clay-700: #E7ECF3; --clay-600: #C7CEDA; }
+html[data-theme="mono"] { --clay-700: #EDEDED; --clay-600: #C2C2C2; }
+
+/* Drag-to-create / drag-to-move dashed previews use bg-clay-700 opacity
+   utility variants that Tailwind generates as fixed colors, so they don't
+   pick up the --clay-700 variable override above — re-tint them explicitly
+   so the dashed outline reads as a light line on dark themes instead of a
+   near-black one that disappears into the background. */
+html[data-theme="dusk"] .border-clay-700\/60,
+html[data-theme="dark"] .border-clay-700\/60,
+html[data-theme="mono"] .border-clay-700\/60 { border-color: rgba(255, 255, 255, 0.45) !important; }
+
+html[data-theme="dusk"] .bg-clay-700\/\[0\.06\],
+html[data-theme="dark"] .bg-clay-700\/\[0\.06\],
+html[data-theme="mono"] .bg-clay-700\/\[0\.06\] { background-color: rgba(255, 255, 255, 0.08) !important; }
+
+/* MiniMonth's "today" marker uses the same bg/border-clay-700 opacity
+   variants for its soft halo + ring — re-tint those too so today's date
+   doesn't disappear into a near-black smudge on dark themes. */
+html[data-theme="dusk"] .border-clay-700\/\[0\.14\],
+html[data-theme="dark"] .border-clay-700\/\[0\.14\],
+html[data-theme="mono"] .border-clay-700\/\[0\.14\] { border-color: rgba(255, 255, 255, 0.22) !important; }
+
+html[data-theme="dusk"] .bg-clay-700\/\[0\.09\],
+html[data-theme="dark"] .bg-clay-700\/\[0\.09\],
+html[data-theme="mono"] .bg-clay-700\/\[0\.09\] { background-color: rgba(255, 255, 255, 0.14) !important; }
+
+html[data-theme="dusk"] .border-clay-700\/\[0\.18\],
+html[data-theme="dark"] .border-clay-700\/\[0\.18\],
+html[data-theme="mono"] .border-clay-700\/\[0\.18\] { border-color: rgba(255, 255, 255, 0.3) !important; }
 
 /* Shared helper: muted input backgrounds on dark-family themes */
 html[data-theme="dark"] input,

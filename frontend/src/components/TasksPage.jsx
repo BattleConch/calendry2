@@ -159,7 +159,7 @@ function TagFilterChip({ active, onClick, label, color, testid }) {
       className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs transition-all border ${
         active ? "bg-white text-clay-700" : "border-ivory-300 text-clay-600 hover:border-clay-500"
       }`}
-      style={active && color ? { borderColor: color, color, background: color + "12" } : active ? { borderColor: "#4A3F35" } : undefined}
+      style={active && color ? { borderColor: color, color, background: color + "12" } : active ? { borderColor: "var(--clay-700)" } : undefined}
     >
       {color && <span className="w-1.5 h-1.5 rounded-full" style={{ background: color }} />}
       {label}
