@@ -1,17 +1,19 @@
 import React, { useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, ArrowRight, LayoutGrid, Check, GripVertical, Eye, EyeOff } from "lucide-react";
+import { Plus, ArrowRight, LayoutGrid, Check, GripVertical, Eye, EyeOff, Maximize2, Minimize2 } from "lucide-react";
 import { dayjs, weekDays, isToday, sameDay } from "@/lib/dates";
 import { useAuth } from "@/lib/auth";
 import { useTagsCtx } from "@/lib/tags";
 
 const LAYOUT_KEY = (uid) => `calendry.v1.${uid || "anon"}.homeLayout`;
+
+// size: 1 = col-span-1, 2 = col-span-2, 3 = col-span-3
 const DEFAULT_LAYOUT = [
-  { id: "today", visible: true },
-  { id: "tasks", visible: true },
-  { id: "upcoming", visible: true },
-  { id: "notes", visible: true },
-  { id: "week", visible: true },
+  { id: "today",    visible: true, size: 2 },
+  { id: "tasks",    visible: true, size: 1 },
+  { id: "upcoming", visible: true, size: 1 },
+  { id: "notes",    visible: true, size: 2 },
+  { id: "week",     visible: true, size: 3 },
 ];
 
 function loadLayout(uid) {
@@ -19,9 +21,13 @@ function loadLayout(uid) {
     const raw = localStorage.getItem(LAYOUT_KEY(uid));
     if (!raw) return DEFAULT_LAYOUT;
     const saved = JSON.parse(raw);
-    // Merge in case new widgets were added since the layout was saved
     const ids = new Set(saved.map((w) => w.id));
-    return [...saved, ...DEFAULT_LAYOUT.filter((w) => !ids.has(w.id))];
+    // Merge new widgets and ensure every entry has a size
+    const merged = [...saved, ...DEFAULT_LAYOUT.filter((w) => !ids.has(w.id))];
+    return merged.map((w) => ({
+      ...w,
+      size: w.size ?? DEFAULT_LAYOUT.find((d) => d.id === w.id)?.size ?? 1,
+    }));
   } catch {
     return DEFAULT_LAYOUT;
   }
@@ -29,6 +35,13 @@ function loadLayout(uid) {
 function saveLayout(uid, layout) {
   localStorage.setItem(LAYOUT_KEY(uid), JSON.stringify(layout));
 }
+
+// Maps size number to Tailwind col-span class (within a 3-column grid)
+const sizeClass = (s) => {
+  if (s === 3) return "lg:col-span-3";
+  if (s === 2) return "lg:col-span-2";
+  return "";
+};
 
 export default function HomePage({ events, tasks, notes, cursor, onCreate, onOpenDetail, goToTab }) {
   const { user } = useAuth();
@@ -40,25 +53,31 @@ export default function HomePage({ events, tasks, notes, cursor, onCreate, onOpe
   const now = dayjs();
   const greet = now.hour() < 5 ? "Still up" : now.hour() < 12 ? "Good morning" : now.hour() < 18 ? "Good afternoon" : "Good evening";
   const todayEvents = events.filter((e) => sameDay(e.start, now)).sort((a, b) => new Date(a.start) - new Date(b.start));
-  const upcoming = events.filter((e) => dayjs(e.start).isAfter(now)).sort((a, b) => new Date(a.start) - new Date(b.start)).slice(0, 5);
-  const pending = tasks.filter((t) => !t.completed).slice(0, 6);
+  const upcoming    = events.filter((e) => dayjs(e.start).isAfter(now)).sort((a, b) => new Date(a.start) - new Date(b.start)).slice(0, 5);
+  const pending     = tasks.filter((t) => !t.completed).slice(0, 6);
   const recentNotes = notes.slice(0, 4);
-  const days = weekDays(now);
+  const days        = weekDays(now);
 
   const commitLayout = (next) => {
     setLayout(next);
     saveLayout(user?.id, next);
   };
 
-  const toggleVisible = (id) => {
+  const toggleVisible = (id) =>
     commitLayout(layout.map((w) => (w.id === id ? { ...w, visible: !w.visible } : w)));
-  };
+
+  const resizeWidget = (id, delta) =>
+    commitLayout(
+      layout.map((w) =>
+        w.id === id ? { ...w, size: Math.max(1, Math.min(3, (w.size ?? 1) + delta)) } : w
+      )
+    );
 
   const reorder = (fromId, toId) => {
     if (fromId === toId) return;
     const next = [...layout];
     const fromIdx = next.findIndex((w) => w.id === fromId);
-    const toIdx = next.findIndex((w) => w.id === toId);
+    const toIdx   = next.findIndex((w) => w.id === toId);
     if (fromIdx === -1 || toIdx === -1) return;
     const [moved] = next.splice(fromIdx, 1);
     next.splice(toIdx, 0, moved);
@@ -69,7 +88,6 @@ export default function HomePage({ events, tasks, notes, cursor, onCreate, onOpe
     () => ({
       today: {
         title: "Today",
-        span: "lg:col-span-2",
         onGo: () => goToTab("calendar"),
         render: () => (
           <MiniTimeline events={todayEvents} onOpen={(e, ev) => onOpenDetail("event", e, ev)} onCreate={() => onCreate("event", now.hour(9).minute(0))} />
@@ -92,7 +110,7 @@ export default function HomePage({ events, tasks, notes, cursor, onCreate, onOpe
                   style={{ borderLeft: `3px solid ${color}` }}
                 >
                   <span
-                    className="mt-1 w-4 h-4 rounded-md border-2 border-ivory-400 group-hover:border-olive-500 shrink-0"
+                    className="mt-1 w-4 h-4 rounded-md border-2 shrink-0"
                     style={{ borderColor: color }}
                   />
                   <div className="min-w-0 flex-1">
@@ -137,7 +155,6 @@ export default function HomePage({ events, tasks, notes, cursor, onCreate, onOpe
       },
       notes: {
         title: "Notes",
-        span: "lg:col-span-2",
         onGo: () => goToTab("notes"),
         render: () => (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -240,7 +257,7 @@ export default function HomePage({ events, tasks, notes, cursor, onCreate, onOpe
             exit={{ opacity: 0, height: 0 }}
             className="mb-6 rounded-2xl border border-dashed border-clay-500/50 bg-ivory-50 p-4 text-sm text-clay-600"
           >
-            Drag a widget by its handle to reorder, or toggle its visibility. Your layout is saved automatically.
+            Drag a widget by its handle to reorder, toggle visibility, or resize it with the − / + buttons. Your layout is saved automatically.
           </motion.div>
         )}
 
@@ -248,9 +265,11 @@ export default function HomePage({ events, tasks, notes, cursor, onCreate, onOpe
           <AnimatePresence initial={false}>
             {layout
               .filter((w) => editMode || w.visible)
-              .map(({ id, visible }) => {
+              .map(({ id, visible, size = 1 }) => {
                 const def = widgetDefs[id];
                 if (!def) return null;
+                const spanClass = sizeClass(size);
+
                 if (def.bare) {
                   return (
                     <WidgetWrapper
@@ -258,11 +277,13 @@ export default function HomePage({ events, tasks, notes, cursor, onCreate, onOpe
                       id={id}
                       editMode={editMode}
                       visible={visible}
+                      size={size}
                       onToggle={() => toggleVisible(id)}
+                      onResize={(delta) => resizeWidget(id, delta)}
                       dragId={dragId}
                       setDragId={setDragId}
                       reorder={reorder}
-                      className="lg:col-span-3"
+                      className={spanClass}
                       bare
                     >
                       {def.render()}
@@ -275,11 +296,13 @@ export default function HomePage({ events, tasks, notes, cursor, onCreate, onOpe
                     id={id}
                     editMode={editMode}
                     visible={visible}
+                    size={size}
                     onToggle={() => toggleVisible(id)}
+                    onResize={(delta) => resizeWidget(id, delta)}
                     dragId={dragId}
                     setDragId={setDragId}
                     reorder={reorder}
-                    className={def.span || ""}
+                    className={spanClass}
                   >
                     <Section title={def.title} onGo={!editMode ? def.onGo : undefined} testid={`home-${id}`}>
                       {def.render()}
@@ -294,7 +317,7 @@ export default function HomePage({ events, tasks, notes, cursor, onCreate, onOpe
   );
 }
 
-function WidgetWrapper({ id, editMode, visible, onToggle, dragId, setDragId, reorder, className, children, bare }) {
+function WidgetWrapper({ id, editMode, visible, size, onToggle, onResize, dragId, setDragId, reorder, className, children, bare }) {
   return (
     <motion.div
       layout
@@ -319,7 +342,28 @@ function WidgetWrapper({ id, editMode, visible, onToggle, dragId, setDragId, reo
       data-testid={`home-widget-${id}`}
     >
       {editMode && (
-        <div className={`absolute top-3 right-3 z-10 flex items-center gap-1 ${bare ? "top-3" : ""}`}>
+        <div className={`absolute top-3 right-3 z-10 flex items-center gap-1`}>
+          {/* Resize smaller */}
+          <button
+            onClick={() => onResize(-1)}
+            disabled={size <= 1}
+            data-testid={`home-widget-shrink-${id}`}
+            className="p-1.5 rounded-full bg-white/90 border border-ivory-300 text-clay-500 hover:text-clay-700 transition-colors disabled:opacity-30"
+            aria-label="Make widget smaller"
+          >
+            <Minimize2 className="w-3 h-3" />
+          </button>
+          {/* Resize larger */}
+          <button
+            onClick={() => onResize(1)}
+            disabled={size >= 3}
+            data-testid={`home-widget-grow-${id}`}
+            className="p-1.5 rounded-full bg-white/90 border border-ivory-300 text-clay-500 hover:text-clay-700 transition-colors disabled:opacity-30"
+            aria-label="Make widget larger"
+          >
+            <Maximize2 className="w-3 h-3" />
+          </button>
+          {/* Toggle visibility */}
           <button
             onClick={onToggle}
             data-testid={`home-widget-toggle-${id}`}
@@ -328,6 +372,7 @@ function WidgetWrapper({ id, editMode, visible, onToggle, dragId, setDragId, reo
           >
             {visible ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
           </button>
+          {/* Drag handle */}
           <span className="p-1.5 rounded-full bg-white/90 border border-ivory-300 text-clay-500 cursor-grab active:cursor-grabbing" title="Drag to reorder">
             <GripVertical className="w-3.5 h-3.5" />
           </span>

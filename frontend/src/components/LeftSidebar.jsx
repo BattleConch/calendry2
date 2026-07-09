@@ -9,10 +9,21 @@ export default function LeftSidebar({ cursor, setCursor, openCreate, events, tas
   const [menuOpen, setMenuOpen] = useState(false);
   const { getColor } = useTagsCtx();
 
-  const upcoming = events
-    .filter((e) => dayjs(e.start).isAfter(dayjs().startOf("day")))
-    .sort((a, b) => new Date(a.start) - new Date(b.start))
-    .slice(0, 4);
+  const now = dayjs();
+  const startOfToday = now.startOf("day");
+
+  // Combine upcoming events and tasks with due dates, sort by time
+  const upcomingEvents = events
+    .filter((e) => dayjs(e.start).isAfter(startOfToday))
+    .map((e) => ({ kind: "event", date: dayjs(e.start), item: e }));
+
+  const upcomingTasks = tasks
+    .filter((t) => t.due && !t.completed && dayjs(t.due).isAfter(startOfToday))
+    .map((t) => ({ kind: "task", date: dayjs(t.due), item: t }));
+
+  const upcoming = [...upcomingEvents, ...upcomingTasks]
+    .sort((a, b) => a.date - b.date)
+    .slice(0, 6);
 
   return (
     <aside className="w-64 shrink-0 border-r border-ivory-300 bg-ivory-100 flex flex-col p-6 gap-8 overflow-y-auto">
@@ -39,16 +50,13 @@ export default function LeftSidebar({ cursor, setCursor, openCreate, events, tas
               className="absolute left-0 right-0 mt-2 bg-white border border-ivory-300 rounded-2xl p-2 shadow-lg z-20"
             >
               {[
-                { k: "event", label: "Event", Icon: CalIcon, color: "text-clay-600" },
-                { k: "task", label: "Task", Icon: CheckSquare, color: "text-olive-500" },
-                { k: "note", label: "Note", Icon: StickyNote, color: "text-clay-500" },
+                { k: "event", label: "Event",  Icon: CalIcon,     color: "text-clay-600" },
+                { k: "task",  label: "Task",   Icon: CheckSquare, color: "text-olive-500" },
+                { k: "note",  label: "Note",   Icon: StickyNote,  color: "text-clay-500" },
               ].map(({ k, label, Icon, color }) => (
                 <button
                   key={k}
-                  onClick={() => {
-                    setMenuOpen(false);
-                    openCreate(k);
-                  }}
+                  onClick={() => { setMenuOpen(false); openCreate(k); }}
                   data-testid={`create-${k}`}
                   className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-clay-700 hover:bg-ivory-200 transition-colors text-left"
                 >
@@ -61,35 +69,50 @@ export default function LeftSidebar({ cursor, setCursor, openCreate, events, tas
         </AnimatePresence>
       </div>
 
-      {/* Upcoming */}
+      {/* Upcoming — events + tasks with deadlines, sorted chronologically */}
       <div>
         <div className="text-xs uppercase tracking-widest text-clay-500 mb-3">Upcoming</div>
         {upcoming.length === 0 ? (
-          <div className="text-sm text-clay-500 italic">No upcoming events</div>
+          <div className="text-sm text-clay-500 italic">Nothing coming up</div>
         ) : (
           <ul className="space-y-2" data-testid="upcoming-list">
-            {upcoming.map((e) => (
-              <li
-                key={e.id}
-                className="text-sm text-clay-700 flex items-start gap-2 group cursor-pointer rounded-lg -mx-1 px-1 py-0.5 hover:bg-ivory-200/60 transition-colors"
-                onClick={(ev) => {
-                  setCursor(dayjs(e.start));
-                  onOpenDetail?.("event", e, ev);
-                }}
-                data-testid={`sidebar-upcoming-${e.id}`}
-              >
-                <span
-                  className="w-1.5 h-1.5 rounded-full mt-1.5 shrink-0"
-                  style={{ backgroundColor: getColor(e) }}
-                />
-                <div className="min-w-0">
-                  <div className="truncate font-medium group-hover:text-clay-800">{e.title}</div>
-                  <div className="text-xs text-clay-500">
-                    {dayjs(e.start).format("MMM D · h:mm A")}
+            {upcoming.map(({ kind, date, item }) => {
+              const color = getColor(item);
+              const isTask = kind === "task";
+              return (
+                <li
+                  key={`${kind}-${item.id}`}
+                  className="text-sm text-clay-700 flex items-start gap-2 group cursor-pointer rounded-lg -mx-1 px-1 py-1 hover:bg-ivory-200/60 transition-colors"
+                  onClick={(ev) => {
+                    if (!isTask) setCursor(date);
+                    onOpenDetail?.(kind, item, ev);
+                  }}
+                  data-testid={`sidebar-upcoming-${kind}-${item.id}`}
+                >
+                  {isTask ? (
+                    /* Task indicator: small checkbox-style square */
+                    <span
+                      className="mt-1 w-3 h-3 rounded-sm border-2 shrink-0"
+                      style={{ borderColor: color }}
+                    />
+                  ) : (
+                    /* Event indicator: filled dot */
+                    <span
+                      className="w-1.5 h-1.5 rounded-full mt-1.5 shrink-0"
+                      style={{ backgroundColor: color }}
+                    />
+                  )}
+                  <div className="min-w-0">
+                    <div className="truncate font-medium group-hover:text-clay-800 leading-snug">
+                      {item.title}
+                    </div>
+                    <div className="text-xs text-clay-500">
+                      {date.format("MMM D · h:mm A")}
+                    </div>
                   </div>
-                </div>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

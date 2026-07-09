@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useRef } from "react";
+import React, { useMemo, useState, useRef, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { dayjs, weekDays, monthGrid, HOURS, isToday, sameDay } from "@/lib/dates";
 import { useTagsCtx } from "@/lib/tags";
@@ -23,8 +23,6 @@ function contrastText(hex) {
   return lum > 0.62 ? "#3A3128" : "#FDFBF8";
 }
 
-// Solid, well-defined event chips (Google-Calendar-style) instead of the old
-// washed-out tinted background — color now carries real weight on the grid.
 function EventChip({ e, onClick, style, compact, draggableDnd, onDragHandleDown }) {
   const { getColor } = useTagsCtx();
   const bg = getColor(e);
@@ -49,7 +47,7 @@ function EventChip({ e, onClick, style, compact, draggableDnd, onDragHandleDown 
       whileHover={{ y: -1 }}
       whileTap={{ scale: 0.98 }}
       style={{ background: bg, color: fg, ...style }}
-      className={`rounded-lg px-2 py-1 text-left w-full truncate shadow-sm hover:shadow-md transition-shadow cursor-pointer ${
+      className={`rounded-lg px-2 py-1 text-left w-full truncate shadow-sm hover:shadow-md transition-shadow cursor-grab active:cursor-grabbing ${
         compact ? "text-[11px]" : "text-xs"
       }`}
       data-testid={`event-${e.id}`}
@@ -60,8 +58,6 @@ function EventChip({ e, onClick, style, compact, draggableDnd, onDragHandleDown 
   );
 }
 
-// Tasks get a solid left color bar (matching the tag-visibility convention
-// used across the app) instead of a faint outline.
 function TaskPill({ t, onClick, draggableDnd, onDragHandleDown }) {
   const { getColor } = useTagsCtx();
   const c = getColor(t);
@@ -84,13 +80,35 @@ function TaskPill({ t, onClick, draggableDnd, onDragHandleDown }) {
       }
       whileHover={{ y: -1 }}
       style={{ borderLeft: `4px solid ${c}`, background: c + "17", color: c }}
-      className={`rounded-md pl-2 pr-2 py-0.5 text-[11px] w-full truncate text-left cursor-pointer ${
+      className={`rounded-md pl-2 pr-2 py-0.5 text-[11px] w-full truncate text-left cursor-grab active:cursor-grabbing ${
         t.completed ? "line-through opacity-60" : ""
       }`}
       data-testid={`task-pill-${t.id}`}
     >
       <span className="font-medium">✓ {t.title || "Task"}</span>
     </motion.button>
+  );
+}
+
+// Google-Calendar-style current-time indicator: a red dot at the left edge
+// with a line spanning the column, positioned at the current hour/minute.
+// Re-renders every 30s so it drifts smoothly through the day.
+function NowIndicator() {
+  const [now, setNow] = useState(dayjs());
+  useEffect(() => {
+    const t = setInterval(() => setNow(dayjs()), 30000);
+    return () => clearInterval(t);
+  }, []);
+  const top = (now.hour() + now.minute() / 60) * HOUR_H;
+  return (
+    <div
+      className="absolute left-0 right-0 z-20 pointer-events-none flex items-center"
+      style={{ top }}
+      data-testid="now-indicator"
+    >
+      <span className="w-2.5 h-2.5 rounded-full shrink-0 -ml-[5px]" style={{ background: "#EA4335" }} />
+      <div className="flex-1 h-[2px]" style={{ background: "#EA4335" }} />
+    </div>
   );
 }
 
@@ -287,99 +305,140 @@ function AllDayRow({ days, events, tasks, onEditEvent, onEditTask, singleCol, on
   );
 }
 
-// Renders the hourly grid for Day/Week views. Supports:
-//  - dragging on empty space to create a new event (existing behavior)
-//  - dragging an existing event/task chip to reschedule it to a new time
-//    and/or day, Google-Calendar style
+// ─── HourGrid ──────────────────────────────────────────────────────────────
+// Handles both creation-drag (draw on empty space) and move-drag (reschedule
+// existing items). Move-drag uses window-level listeners so the drag is never
+// interrupted if the mouse briefly leaves the grid, and sets pointer-events:none
+// on the dragged element so elementFromPoint can detect the underlying day column.
 function HourGrid({ days, events, tasks, onCreate, onEdit, onEditTask, onMoveEvent, onMoveTask, singleCol }) {
   const cols = singleCol ? "grid-cols-[64px_1fr]" : "grid-cols-[64px_repeat(7,minmax(0,1fr))]";
-  const [drag, setDrag] = useState(null); // creation drag: { dayKey, startY, endY }
-  const [moveDrag, setMoveDrag] = useState(null); // reschedule drag
-  const wasDragRef = useRef(false);
-  const gridRef = useRef(null);
 
-  const onMouseDown = (day, e) => {
-    if (e.button !== 0) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const y = e.clientY - rect.top;
-    setDrag({ day, dayKey: day.format("YYYY-MM-DD"), startY: y, endY: y });
-    e.preventDefault();
-  };
+  // ── Creation drag (draw on empty space) ──
+  const [drag, setDrag] = useState(null); // { day, dayKey, startY, endY }
+
+  // ── Move drag (reschedule) ──
+  const [moveDrag, setMoveDrag] = useState(null);
+  const moveDragRef = useRef(null); // always in sync with moveDrag state
+  const wasDragRef = useRef(false);
+  const onMoveEventRef = useRef(onMoveEvent);
+  const onMoveTaskRef = useRef(onMoveTask);
+  const singleColRef = useRef(singleCol);
+  useEffect(() => { onMoveEventRef.current = onMoveEvent; }, [onMoveEvent]);
+  useEffect(() => { onMoveTaskRef.current = onMoveTask; }, [onMoveTask]);
+  useEffect(() => { singleColRef.current = singleCol; }, [singleCol]);
+
+  // Commit or discard the current move-drag
+  const commitMoveDrag = useCallback((m) => {
+    if (!m) return;
+    if (wasDragRef.current) {
+      const rawMinuteDelta = (m.deltaY / HOUR_H) * 60;
+      const snappedDelta = Math.round(rawMinuteDelta / SNAP_MIN) * SNAP_MIN;
+      // Clamp so the item doesn't go past midnight
+      const origMin = m.origMinuteOfDay;
+      const newMinuteOfDay = Math.max(0, Math.min(23 * 60, origMin + snappedDelta));
+      const newStart = m.overDay.startOf("day").add(newMinuteOfDay, "minute");
+      if (m.kind === "event") {
+        const newEnd = newStart.add(m.duration, "minute");
+        onMoveEventRef.current?.(m.id, newStart.toISOString(), newEnd.toISOString());
+      } else {
+        onMoveTaskRef.current?.(m.id, newStart.toISOString());
+      }
+    }
+    moveDragRef.current = null;
+    setMoveDrag(null);
+    setTimeout(() => { wasDragRef.current = false; }, 0);
+  }, []);
+
+  // Register window-level move + up listeners once — they read from the ref
+  useEffect(() => {
+    const onMove = (e) => {
+      const m = moveDragRef.current;
+      if (!m) return;
+      const dy = e.clientY - m.startClientY;
+      const dx = e.clientX - m.startClientX;
+      if (Math.abs(dy) > 4 || Math.abs(dx) > 4) wasDragRef.current = true;
+
+      let overDay = m.overDay;
+      if (!singleColRef.current) {
+        // The dragged element has pointer-events:none so elementFromPoint
+        // sees the column div underneath it.
+        const el = document.elementFromPoint(e.clientX, e.clientY);
+        const colEl = el?.closest?.("[data-daycol]");
+        if (colEl) {
+          const attr = colEl.getAttribute("data-daycol");
+          if (attr) overDay = dayjs(attr);
+        }
+      }
+      const updated = { ...m, deltaX: dx, deltaY: dy, overDay };
+      moveDragRef.current = updated;
+      setMoveDrag(updated);
+    };
+
+    const onUp = () => {
+      commitMoveDrag(moveDragRef.current);
+    };
+
+    const onKey = (e) => {
+      if (e.key === "Escape" && moveDragRef.current) {
+        moveDragRef.current = null;
+        setMoveDrag(null);
+        wasDragRef.current = false;
+      }
+    };
+
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [commitMoveDrag]);
 
   const startItemDrag = (ev, meta) => {
+    ev.preventDefault();
     ev.stopPropagation();
     wasDragRef.current = false;
-    setMoveDrag({
+    const drag = {
       ...meta,
       startClientX: ev.clientX,
       startClientY: ev.clientY,
       deltaX: 0,
       deltaY: 0,
       overDay: meta.day,
-    });
+    };
+    moveDragRef.current = drag;
+    setMoveDrag(drag);
   };
 
-  const onMouseMove = (e) => {
-    if (moveDrag) {
-      const dy = e.clientY - moveDrag.startClientY;
-      const dx = e.clientX - moveDrag.startClientX;
-      if (Math.abs(dy) > 4 || Math.abs(dx) > 4) wasDragRef.current = true;
-      let overDay = moveDrag.overDay;
-      if (!singleCol) {
-        const el = document.elementFromPoint(e.clientX, e.clientY);
-        const colEl = el?.closest?.("[data-daycol]");
-        if (colEl) overDay = dayjs(colEl.getAttribute("data-daycol"));
-      }
-      setMoveDrag((m) => (m ? { ...m, deltaX: dx, deltaY: dy, overDay } : m));
-      return;
-    }
-    if (!drag) return;
+  // ── Creation drag handlers (on grid only) ──
+  const onGridMouseDown = (day, e) => {
+    if (e.button !== 0 || moveDrag) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const y = e.clientY - rect.top;
+    setDrag({ day, dayKey: day.format("YYYY-MM-DD"), startY: y, endY: y });
+    e.preventDefault();
+  };
+
+  const onGridMouseMove = (e) => {
+    if (moveDrag || !drag) return;
     const colEl = document.querySelector(`[data-daycol="${drag.dayKey}"]`);
     if (!colEl) return;
     const rect = colEl.getBoundingClientRect();
     const y = Math.max(0, Math.min(24 * HOUR_H, e.clientY - rect.top));
-    setDrag((d) => ({ ...d, endY: y }));
+    setDrag((d) => d ? { ...d, endY: y } : d);
   };
 
-  const finishMoveDrag = () => {
-    if (!moveDrag) return;
-    if (wasDragRef.current) {
-      const rawMinuteDelta = (moveDrag.deltaY / HOUR_H) * 60;
-      const snappedDelta = Math.round(rawMinuteDelta / SNAP_MIN) * SNAP_MIN;
-      const newStart = moveDrag.overDay
-        .startOf("day")
-        .add(moveDrag.origMinuteOfDay + snappedDelta, "minute");
-      if (moveDrag.kind === "event") {
-        const newEnd = newStart.add(moveDrag.duration, "minute");
-        onMoveEvent?.(moveDrag.id, newStart.toISOString(), newEnd.toISOString());
-      } else {
-        onMoveTask?.(moveDrag.id, newStart.toISOString());
-      }
-    }
-    setMoveDrag(null);
-    // Let the click handler (fired right after mouseup) know a drag happened
-    // so it doesn't also open the detail popover.
-    setTimeout(() => {
-      wasDragRef.current = false;
-    }, 0);
-  };
-
-  const onMouseUp = () => {
-    if (moveDrag) {
-      finishMoveDrag();
-      return;
-    }
-    if (!drag) return;
+  const onGridMouseUp = () => {
+    if (moveDrag || !drag) return;
     const startMin = Math.round((Math.min(drag.startY, drag.endY) / HOUR_H) * 60 / 15) * 15;
-    const endMin = Math.round((Math.max(drag.startY, drag.endY) / HOUR_H) * 60 / 15) * 15;
+    const endMin   = Math.round((Math.max(drag.startY, drag.endY) / HOUR_H) * 60 / 15) * 15;
     const startD = drag.day.startOf("day").add(startMin, "minute");
-    const endD = drag.day.startOf("day").add(Math.max(endMin, startMin + 30), "minute");
+    const endD   = drag.day.startOf("day").add(Math.max(endMin, startMin + 30), "minute");
     setDrag(null);
-    if (Math.abs(drag.endY - drag.startY) > 4) {
-      onCreate(startD, endD);
-    } else {
-      onCreate(startD);
-    }
+    if (Math.abs(drag.endY - drag.startY) > 4) onCreate(startD, endD);
+    else onCreate(startD);
   };
 
   const guardedClick = (handler) => (item, ev) => {
@@ -387,17 +446,27 @@ function HourGrid({ days, events, tasks, onCreate, onEdit, onEditTask, onMoveEve
     handler?.(item, ev);
   };
 
+  // ── Ghost preview: where the item will land in the target column ──
+  const ghostProps = useMemo(() => {
+    if (!moveDrag || !wasDragRef.current) return null;
+    const rawDelta = (moveDrag.deltaY / HOUR_H) * 60;
+    const snapped = Math.round(rawDelta / SNAP_MIN) * SNAP_MIN;
+    const newMin = Math.max(0, Math.min(23 * 60, moveDrag.origMinuteOfDay + snapped));
+    const targetDayKey = moveDrag.overDay?.format("YYYY-MM-DD");
+    const height = moveDrag.kind === "event"
+      ? Math.max(24, (moveDrag.duration / 60) * HOUR_H - 4)
+      : 22;
+    return { top: (newMin / 60) * HOUR_H, height, targetDayKey };
+  }, [moveDrag]);
+
   return (
     <div
-      ref={gridRef}
       className={`grid ${cols} select-none`}
-      onMouseMove={onMouseMove}
-      onMouseUp={onMouseUp}
-      onMouseLeave={() => {
-        if (drag) setDrag(null);
-        if (moveDrag) finishMoveDrag();
-      }}
+      onMouseMove={onGridMouseMove}
+      onMouseUp={onGridMouseUp}
+      onMouseLeave={() => { if (drag) setDrag(null); }}
     >
+      {/* Hour labels */}
       <div className="border-r border-ivory-300">
         {HOURS.map((h) => (
           <div key={h} className="relative text-[10px] text-clay-500 pr-2 text-right" style={{ height: HOUR_H }}>
@@ -407,17 +476,22 @@ function HourGrid({ days, events, tasks, onCreate, onEdit, onEditTask, onMoveEve
           </div>
         ))}
       </div>
+
+      {/* Day columns */}
       {days.map((d) => {
         const dk = d.format("YYYY-MM-DD");
         const isDragging = drag && drag.dayKey === dk;
         const dayTasks = (tasks || []).filter((t) => t.due && !t.allDay && sameDay(t.due, d));
+        const isGhostTarget = ghostProps && ghostProps.targetDayKey === dk;
+
         return (
           <div
             key={dk}
             data-daycol={dk}
             className="relative border-l border-ivory-300"
-            onMouseDown={(e) => onMouseDown(d, e)}
+            onMouseDown={(e) => onGridMouseDown(d, e)}
           >
+            {/* Hour slots */}
             {HOURS.map((h) => (
               <div
                 key={h}
@@ -426,12 +500,30 @@ function HourGrid({ days, events, tasks, onCreate, onEdit, onEditTask, onMoveEve
                 data-testid={`slot-${dk}-${h}`}
               />
             ))}
+
+            {/* Current-time indicator */}
+            {isToday(d) && <NowIndicator />}
+
+            {/* Ghost drop target */}
+            {isGhostTarget && (
+              <div
+                className="absolute left-1 right-1 rounded-lg border-2 border-dashed pointer-events-none z-10"
+                style={{
+                  top: ghostProps.top,
+                  height: ghostProps.height,
+                  borderColor: "rgba(74,63,53,0.5)",
+                  background: "rgba(74,63,53,0.06)",
+                }}
+              />
+            )}
+
+            {/* Events */}
             {events.filter((e) => !e.allDay && sameDay(e.start, d)).map((e) => {
-              const start = dayjs(e.start);
-              const end = e.end ? dayjs(e.end) : start.add(1, "hour");
+              const start    = dayjs(e.start);
+              const end      = e.end ? dayjs(e.end) : start.add(1, "hour");
               const duration = end.diff(start, "minute");
-              const isThisDragging = moveDrag && moveDrag.kind === "event" && moveDrag.id === e.id;
-              const top = (start.hour() + start.minute() / 60) * HOUR_H;
+              const isDraggingThis = moveDrag && moveDrag.kind === "event" && moveDrag.id === e.id;
+              const top    = (start.hour() + start.minute() / 60) * HOUR_H;
               const height = Math.max(24, (duration / 60) * HOUR_H - 4);
               return (
                 <div
@@ -440,9 +532,16 @@ function HourGrid({ days, events, tasks, onCreate, onEdit, onEditTask, onMoveEve
                   style={{
                     top,
                     height,
-                    transform: isThisDragging ? `translate(${moveDrag.deltaX}px, ${moveDrag.deltaY}px)` : undefined,
-                    zIndex: isThisDragging ? 20 : 1,
-                    cursor: isThisDragging ? "grabbing" : "grab",
+                    // Translate the visual position; pointer-events off so
+                    // elementFromPoint sees the column underneath during drag.
+                    transform: isDraggingThis
+                      ? `translate(${moveDrag.deltaX}px, ${moveDrag.deltaY}px)`
+                      : undefined,
+                    zIndex: isDraggingThis ? 30 : 1,
+                    cursor: isDraggingThis ? "grabbing" : undefined,
+                    pointerEvents: isDraggingThis ? "none" : undefined,
+                    opacity: isDraggingThis ? 0.85 : 1,
+                    transition: isDraggingThis ? "none" : undefined,
                   }}
                 >
                   <EventChip
@@ -465,11 +564,12 @@ function HourGrid({ days, events, tasks, onCreate, onEdit, onEditTask, onMoveEve
                 </div>
               );
             })}
+
+            {/* Tasks */}
             {dayTasks.map((tk) => {
               const start = dayjs(tk.due);
-              const duration = 30;
-              const isThisDragging = moveDrag && moveDrag.kind === "task" && moveDrag.id === tk.id;
-              const top = (start.hour() + start.minute() / 60) * HOUR_H;
+              const isDraggingThis = moveDrag && moveDrag.kind === "task" && moveDrag.id === tk.id;
+              const top    = (start.hour() + start.minute() / 60) * HOUR_H;
               const height = 22;
               return (
                 <div
@@ -478,9 +578,14 @@ function HourGrid({ days, events, tasks, onCreate, onEdit, onEditTask, onMoveEve
                   style={{
                     top,
                     height,
-                    transform: isThisDragging ? `translate(${moveDrag.deltaX}px, ${moveDrag.deltaY}px)` : undefined,
-                    zIndex: isThisDragging ? 20 : 1,
-                    cursor: isThisDragging ? "grabbing" : "grab",
+                    transform: isDraggingThis
+                      ? `translate(${moveDrag.deltaX}px, ${moveDrag.deltaY}px)`
+                      : undefined,
+                    zIndex: isDraggingThis ? 30 : 1,
+                    cursor: isDraggingThis ? "grabbing" : undefined,
+                    pointerEvents: isDraggingThis ? "none" : undefined,
+                    opacity: isDraggingThis ? 0.85 : 1,
+                    transition: isDraggingThis ? "none" : undefined,
                   }}
                 >
                   <TaskPill
@@ -493,7 +598,7 @@ function HourGrid({ days, events, tasks, onCreate, onEdit, onEditTask, onMoveEve
                               kind: "task",
                               id: tk.id,
                               day: d,
-                              duration,
+                              duration: 30,
                               origMinuteOfDay: start.hour() * 60 + start.minute(),
                             })
                         : undefined
@@ -502,13 +607,15 @@ function HourGrid({ days, events, tasks, onCreate, onEdit, onEditTask, onMoveEve
                 </div>
               );
             })}
+
+            {/* Creation drag preview */}
             {isDragging && (
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 className="absolute left-1 right-1 pointer-events-none rounded-lg border-2 border-dashed border-clay-700/60 bg-clay-700/[0.06]"
                 style={{
-                  top: Math.min(drag.startY, drag.endY),
+                  top:    Math.min(drag.startY, drag.endY),
                   height: Math.max(20, Math.abs(drag.endY - drag.startY)),
                 }}
               />

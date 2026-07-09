@@ -1,6 +1,6 @@
 import React, { useEffect } from "react";
 import { motion } from "framer-motion";
-import { X } from "lucide-react";
+import { X, Sun, Sunset, Moon } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 
 const SETTINGS_KEY = (uid) => `calendry.v1.${uid || "anon"}.settings`;
@@ -9,10 +9,11 @@ export const defaultSettings = {
   defaultTab: "home",
   defaultView: "week",
   accent: "#4A3F35",
+  theme: "warm",       // 'warm' | 'light' | 'dusk' | 'dark'
   showWeekends: true,
   compactMode: false,
-  startWeekOn: "sun", // 'sun' | 'mon'
-  timeFormat: "12h", // '12h' | '24h'
+  startWeekOn: "sun",  // 'sun' | 'mon'
+  timeFormat: "12h",   // '12h' | '24h'
 };
 
 export function loadSettings(uid) {
@@ -27,7 +28,18 @@ export function saveSettings(uid, s) {
   localStorage.setItem(SETTINGS_KEY(uid), JSON.stringify(s));
 }
 
+function applyTheme(theme) {
+  document.documentElement.setAttribute("data-theme", theme || "warm");
+}
+
 const ACCENTS = ["#4A3F35", "#617A4D", "#A8734A", "#7A5E7A", "#547A82", "#A35C65"];
+
+const THEMES = [
+  { id: "warm",  label: "Warm",  desc: "Ivory & clay",   Icon: Sun    },
+  { id: "light", label: "Light", desc: "Clean & bright",  Icon: Sun    },
+  { id: "dusk",  label: "Dusk",  desc: "Amber evenings", Icon: Sunset },
+  { id: "dark",  label: "Dark",  desc: "Deep & quiet",   Icon: Moon   },
+];
 
 export default function SettingsModal({ settings, onChange, onClose }) {
   const { user, logout } = useAuth();
@@ -35,6 +47,10 @@ export default function SettingsModal({ settings, onChange, onClose }) {
   useEffect(() => {
     document.documentElement.style.setProperty("--accent", settings.accent);
   }, [settings.accent]);
+
+  useEffect(() => {
+    applyTheme(settings.theme);
+  }, [settings.theme]);
 
   const set = (patch) => onChange({ ...settings, ...patch });
 
@@ -67,6 +83,31 @@ export default function SettingsModal({ settings, onChange, onClose }) {
         <div className="text-xs uppercase tracking-widest text-clay-500 mb-1">Preferences</div>
         <h2 className="font-serif text-3xl text-clay-700">Settings</h2>
         <div className="text-sm text-clay-500 mt-1 mb-6">{user?.email}</div>
+
+        {/* Theme */}
+        <Row label="Theme">
+          <div className="flex gap-2">
+            {THEMES.map(({ id, label, desc, Icon }) => {
+              const active = (settings.theme || "warm") === id;
+              return (
+                <button
+                  key={id}
+                  onClick={() => set({ theme: id })}
+                  data-testid={`setting-theme-${id}`}
+                  title={desc}
+                  className={`flex flex-col items-center gap-1 px-3 py-2 rounded-xl border text-xs transition-all ${
+                    active
+                      ? "border-clay-700 bg-ivory-100 text-clay-700 shadow-sm"
+                      : "border-ivory-300 text-clay-500 hover:border-clay-500 hover:text-clay-700"
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </Row>
 
         <Row label="Default page">
           <Segmented

@@ -106,3 +106,73 @@ input[type="time"] {
   background: var(--clay-700);
   border-radius: 2px;
 }
+
+/* ─── Themes ──────────────────────────────────────────────────────────── */
+/* Four deliberately distinct palettes: warm (default, cream/clay), light
+   (cool blue-white), dusk (deep plum/wine dark), dark (cool slate/navy dark). */
+
+/* Light theme – cool blue-white, clearly cooler than the warm default */
+html[data-theme="light"] body { background-color: #F2F5F9; color: #202634; }
+html[data-theme="light"] .bg-ivory-50  { background-color: #FFFFFF !important; }
+html[data-theme="light"] .bg-ivory-100 { background-color: #F2F5F9 !important; }
+html[data-theme="light"] .bg-ivory-200 { background-color: #E6EBF2 !important; }
+html[data-theme="light"] .bg-ivory-300 { background-color: #D3DBE8 !important; }
+html[data-theme="light"] .border-ivory-200 { border-color: #E6EBF2 !important; }
+html[data-theme="light"] .border-ivory-300 { border-color: #C7D1E1 !important; }
+html[data-theme="light"] .bg-white     { background-color: #FFFFFF !important; }
+html[data-theme="light"] .text-clay-700 { color: #202634 !important; }
+html[data-theme="light"] .text-clay-800 { color: #10131C !important; }
+html[data-theme="light"] .text-clay-600 { color: #445068 !important; }
+html[data-theme="light"] .text-clay-500 { color: #6B7690 !important; }
+html[data-theme="light"] .text-clay-400 { color: #97A0B5 !important; }
+html[data-theme="light"] .bg-clay-700   { background-color: #3C5FD9 !important; }
+html[data-theme="light"] .text-ivory-100{ color: #FFFFFF !important; }
+
+/* Dusk theme – deep plum / wine dark mode */
+html[data-theme="dusk"] body { background-color: #221420; color: #F5E7EF; }
+html[data-theme="dusk"] .bg-ivory-50  { background-color: #2C1B29 !important; }
+html[data-theme="dusk"] .bg-ivory-100 { background-color: #221420 !important; }
+html[data-theme="dusk"] .bg-ivory-200 { background-color: #2C1B29 !important; }
+html[data-theme="dusk"] .bg-ivory-300 { background-color: #3E2739 !important; }
+html[data-theme="dusk"] .border-ivory-200 { border-color: #2C1B29 !important; }
+html[data-theme="dusk"] .border-ivory-300 { border-color: #3E2739 !important; }
+html[data-theme="dusk"] .bg-white      { background-color: #2C1B29 !important; }
+html[data-theme="dusk"] .text-clay-700 { color: #F5E7EF !important; }
+html[data-theme="dusk"] .text-clay-800 { color: #FFF5FA !important; }
+html[data-theme="dusk"] .text-clay-600 { color: #D9C2CE !important; }
+html[data-theme="dusk"] .text-clay-500 { color: #BC9FAE !important; }
+html[data-theme="dusk"] .text-clay-400 { color: #9C8291 !important; }
+html[data-theme="dusk"] .bg-clay-700   { background-color: #B8618C !important; }
+html[data-theme="dusk"] .text-ivory-100{ color: #221420 !important; }
+html[data-theme="dusk"] ::-webkit-scrollbar-thumb { background: #3E2739; }
+html[data-theme="dusk"] .app-topbar    { background-color: rgba(19, 10, 18, 0.94) !important; }
+
+/* Dark theme – cool slate / navy dark mode */
+html[data-theme="dark"] body { background-color: #10141C; color: #E7ECF3; }
+html[data-theme="dark"] .bg-ivory-50  { background-color: #171C26 !important; }
+html[data-theme="dark"] .bg-ivory-100 { background-color: #10141C !important; }
+html[data-theme="dark"] .bg-ivory-200 { background-color: #1B212C !important; }
+html[data-theme="dark"] .bg-ivory-300 { background-color: #262E3B !important; }
+html[data-theme="dark"] .border-ivory-200 { border-color: #1B212C !important; }
+html[data-theme="dark"] .border-ivory-300 { border-color: #262E3B !important; }
+html[data-theme="dark"] .bg-white      { background-color: #171C26 !important; }
+html[data-theme="dark"] .text-clay-700 { color: #E7ECF3 !important; }
+html[data-theme="dark"] .text-clay-800 { color: #F5F8FC !important; }
+html[data-theme="dark"] .text-clay-600 { color: #C7CEDA !important; }
+html[data-theme="dark"] .text-clay-500 { color: #9BA4B4 !important; }
+html[data-theme="dark"] .text-clay-400 { color: #6E7789 !important; }
+html[data-theme="dark"] .bg-clay-700   { background-color: #7C93C8 !important; }
+html[data-theme="dark"] .text-ivory-100{ color: #10141C !important; }
+html[data-theme="dark"] ::-webkit-scrollbar-thumb { background: #262E3B; }
+html[data-theme="dark"] .app-topbar    { background-color: rgba(7, 9, 13, 0.94) !important; }
+
+/* Shared helper: muted input backgrounds on dark/dusk themes */
+html[data-theme="dark"] input,
+html[data-theme="dark"] textarea,
+html[data-theme="dark"] select,
+html[data-theme="dusk"] input,
+html[data-theme="dusk"] textarea,
+html[data-theme="dusk"] select {
+  background-color: transparent;
+  color: inherit;
+}

@@ -75,34 +75,51 @@ function DateTimePicker({ date, time, onDateChange, onTimeChange, showTime = tru
   const today = dayjs().format("YYYY-MM-DD");
   const tomorrow = dayjs().add(1, "day").format("YYYY-MM-DD");
   const nextWeek = dayjs().add(7, "day").format("YYYY-MM-DD");
+  // Chip "active" state is tracked explicitly (not just derived from date
+  // equality) so a chip can be deselected — clicking an already-active chip
+  // just clears its highlight without touching the chosen date.
+  const [activeChip, setActiveChip] = useState(null);
 
-  const chip = (label, value, testid) => (
-    <button
-      type="button"
-      onClick={() => onDateChange(value)}
-      data-testid={testid}
-      className={`px-3 py-1 rounded-full text-xs border transition-all ${
-        date === value
-          ? "border-clay-700 bg-clay-700 text-ivory-100"
-          : "border-ivory-300 text-clay-600 hover:border-clay-500 hover:text-clay-700"
-      }`}
-    >
-      {label}
-    </button>
-  );
+  const chip = (key, label, value, testid) => {
+    const active = activeChip === key;
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          if (active) {
+            setActiveChip(null);
+          } else {
+            setActiveChip(key);
+            onDateChange(value);
+          }
+        }}
+        data-testid={testid}
+        className={`px-3 py-1 rounded-full text-xs border transition-all ${
+          active
+            ? "border-clay-700 bg-clay-700 text-ivory-100"
+            : "border-ivory-300 text-clay-600 hover:border-clay-500 hover:text-clay-700"
+        }`}
+      >
+        {label}
+      </button>
+    );
+  };
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2">
-        {chip("Today", today, `${testidPrefix}-today`)}
-        {chip("Tomorrow", tomorrow, `${testidPrefix}-tomorrow`)}
-        {chip("Next week", nextWeek, `${testidPrefix}-next-week`)}
+        {chip("today", "Today", today, `${testidPrefix}-today`)}
+        {chip("tomorrow", "Tomorrow", tomorrow, `${testidPrefix}-tomorrow`)}
+        {chip("nextWeek", "Next week", nextWeek, `${testidPrefix}-next-week`)}
       </div>
       <div className={`grid ${showTime ? "grid-cols-2" : "grid-cols-1"} gap-3`}>
         <input
           type="date"
           value={date}
-          onChange={(e) => onDateChange(e.target.value)}
+          onChange={(e) => {
+            setActiveChip(null);
+            onDateChange(e.target.value);
+          }}
           className={inputCls}
           data-testid={`${testidPrefix}-date`}
         />
