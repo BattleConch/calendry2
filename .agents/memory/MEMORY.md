@@ -1,3 +1,3 @@
-- [Calendry dev setup](calendry-dev-setup.md) — same-origin proxy dev setup avoids CORS; app data lives in localStorage, not Mongo.
+- [Calendry dev setup](calendry-dev-setup.md) — same-origin proxy dev setup avoids CORS; events/tasks/notes/tags now persist via `/api/{kind}` CRUD, localStorage is just a cache.
 - [Live-resolved tags pattern](calendry-tag-architecture.md) — items store only tagId; color/label resolved at render time; seeding must read storage directly, not stale hook state.
 - [Calendry Google Calendar sync](calendry-google-calendar-sync.md) — connector token is one Google account per Repl, not per app user; gate sync endpoints to a single owner account.

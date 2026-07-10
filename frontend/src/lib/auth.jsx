@@ -1,7 +1,33 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { api, formatApiError } from "./api";
+import { readCollection } from "./store";
 
 const AuthCtx = createContext(null);
+
+const ITEM_KINDS = ["events", "tasks", "notes", "tags"];
+const migratedFlag = (uid) => `calendry.migrated.${uid}`;
+
+// One-time import of a user's pre-existing localStorage data into the
+// backend database, run right after we know who's logged in. Guarded so it
+// only ever fires once per browser per user, and the server independently
+// refuses to import into a collection that already has data — so this is
+// safe to call even if the guard flag is ever lost.
+async function migrateLocalDataIfNeeded(uid) {
+  if (!uid || localStorage.getItem(migratedFlag(uid))) return;
+  try {
+    const { data: counts } = await api.get("/sync/status");
+    const serverHasData = ITEM_KINDS.some((k) => (counts[k] || 0) > 0);
+    if (!serverHasData) {
+      const payload = {};
+      for (const kind of ITEM_KINDS) payload[kind] = readCollection(uid, kind);
+      const hasLocalData = ITEM_KINDS.some((k) => payload[k].length > 0);
+      if (hasLocalData) await api.post("/sync/import", payload);
+    }
+    localStorage.setItem(migratedFlag(uid), "1");
+  } catch (_) {
+    // Leave the flag unset so we retry on the next login/refresh.
+  }
+}
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null); // null = checking, false = anon, obj = user
@@ -10,6 +36,11 @@ export function AuthProvider({ children }) {
   const refresh = useCallback(async () => {
     try {
       const { data } = await api.get("/auth/me");
+      // Must finish (or fail) before we expose the user to the rest of the
+      // app: components key `useCollection` fetches off `user.id`, and if
+      // those fire before migration reads the local cache, an empty server
+      // response can get written back over pre-existing local data.
+      await migrateLocalDataIfNeeded(data.id);
       setUser(data);
     } catch (e) {
       setUser(false);
@@ -25,6 +56,7 @@ export function AuthProvider({ children }) {
     try {
       const { data } = await api.post("/auth/login", { email, password });
       if (data.token) localStorage.setItem("calendry.token", data.token);
+      await migrateLocalDataIfNeeded(data.id);
       setUser({ id: data.id, email: data.email, name: data.name });
       return true;
     } catch (e) {
@@ -38,6 +70,7 @@ export function AuthProvider({ children }) {
     try {
       const { data } = await api.post("/auth/register", { email, password, name });
       if (data.token) localStorage.setItem("calendry.token", data.token);
+      await migrateLocalDataIfNeeded(data.id);
       setUser({ id: data.id, email: data.email, name: data.name });
       return true;
     } catch (e) {

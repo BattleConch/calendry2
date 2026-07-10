@@ -7,7 +7,7 @@ load_dotenv(ROOT_DIR / ".env")
 import os
 import logging
 from datetime import datetime, timezone, timedelta
-from typing import Optional
+from typing import Optional, Any
 
 import bcrypt
 import jwt
@@ -15,7 +15,7 @@ from bson import ObjectId
 from fastapi import FastAPI, APIRouter, HTTPException, Request, Response, Depends
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, ConfigDict
 
 import google_calendar as gcal
 
@@ -129,6 +129,148 @@ class SyncEventIn(BaseModel):
 
 class SyncIn(BaseModel):
     events: list[SyncEventIn] = []
+
+
+# ---- Generic per-user item collections (events/tasks/notes/tags) ----
+# Item shapes vary (recurrence rules, tagId refs, deletedOccurrences,
+# exceptions, etc.) and evolve on the frontend, so we store them permissively
+# rather than pinning every field here. Each item keeps its own client-issued
+# "id" (a UUID string) as the stable identifier the frontend already uses;
+# Mongo's _id is internal only.
+ITEM_KINDS = ("events", "tasks", "notes", "tags")
+
+
+class ItemIn(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    id: Optional[str] = None
+
+
+class BulkItemsIn(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    items: list[dict[str, Any]] = []
+
+
+class ImportIn(BaseModel):
+    events: list[dict[str, Any]] = []
+    tasks: list[dict[str, Any]] = []
+    notes: list[dict[str, Any]] = []
+    tags: list[dict[str, Any]] = []
+
+
+def _kind_or_404(kind: str) -> str:
+    if kind not in ITEM_KINDS:
+        raise HTTPException(status_code=404, detail="Unknown collection")
+    return kind
+
+
+def _serialize_item(doc: dict) -> dict:
+    doc = dict(doc)
+    doc.pop("_id", None)
+    doc.pop("userId", None)
+    return doc
+
+
+@api.get("/{kind}")
+async def list_items(kind: str, user: dict = Depends(get_current_user)):
+    _kind_or_404(kind)
+    cursor = db[kind].find({"userId": user["id"]})
+    return [_serialize_item(d) async for d in cursor]
+
+
+@api.post("/{kind}")
+async def create_item(kind: str, payload: ItemIn, user: dict = Depends(get_current_user)):
+    _kind_or_404(kind)
+    doc = payload.model_dump(exclude_none=False)
+    if not doc.get("id"):
+        doc["id"] = str(ObjectId())
+    doc["userId"] = user["id"]
+    doc.setdefault("createdAt", datetime.now(timezone.utc).isoformat())
+    doc["updatedAt"] = datetime.now(timezone.utc).isoformat()
+    await db[kind].update_one(
+        {"userId": user["id"], "id": doc["id"]}, {"$set": doc}, upsert=True
+    )
+    return _serialize_item(doc)
+
+
+@api.put("/{kind}/{item_id}")
+async def update_item(kind: str, item_id: str, payload: dict[str, Any], user: dict = Depends(get_current_user)):
+    _kind_or_404(kind)
+    payload = dict(payload)
+    payload.pop("id", None)
+    payload.pop("userId", None)
+    payload["updatedAt"] = datetime.now(timezone.utc).isoformat()
+    result = await db[kind].update_one(
+        {"userId": user["id"], "id": item_id}, {"$set": payload}
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Item not found")
+    doc = await db[kind].find_one({"userId": user["id"], "id": item_id})
+    return _serialize_item(doc)
+
+
+@api.delete("/{kind}/{item_id}")
+async def delete_item(kind: str, item_id: str, user: dict = Depends(get_current_user)):
+    _kind_or_404(kind)
+    await db[kind].delete_one({"userId": user["id"], "id": item_id})
+    return {"ok": True}
+
+
+@api.put("/{kind}")
+async def replace_collection(kind: str, payload: BulkItemsIn, user: dict = Depends(get_current_user)):
+    # Wholesale replace of a user's collection — used for tag seeding and
+    # similar bulk writes where the client already computed the full list.
+    _kind_or_404(kind)
+    now = datetime.now(timezone.utc).isoformat()
+    docs = []
+    for item in payload.items:
+        doc = dict(item)
+        if not doc.get("id"):
+            doc["id"] = str(ObjectId())
+        doc["userId"] = user["id"]
+        doc.setdefault("createdAt", now)
+        doc["updatedAt"] = now
+        docs.append(doc)
+    await db[kind].delete_many({"userId": user["id"]})
+    if docs:
+        await db[kind].insert_many(docs)
+    return [_serialize_item(d) for d in docs]
+
+
+@api.get("/sync/status")
+async def sync_status(user: dict = Depends(get_current_user)):
+    counts = {}
+    for kind in ITEM_KINDS:
+        counts[kind] = await db[kind].count_documents({"userId": user["id"]})
+    return counts
+
+
+@api.post("/sync/import")
+async def sync_import(payload: ImportIn, user: dict = Depends(get_current_user)):
+    # One-time migration of a user's pre-existing localStorage data into the
+    # database. Only imports into collections that are currently empty for
+    # this user, so it can't be used to clobber real server data (e.g. if
+    # called again accidentally, or from a stale browser tab).
+    now = datetime.now(timezone.utc).isoformat()
+    imported = {}
+    for kind in ITEM_KINDS:
+        items = getattr(payload, kind)
+        existing = await db[kind].count_documents({"userId": user["id"]})
+        if existing > 0 or not items:
+            imported[kind] = 0
+            continue
+        docs = []
+        for item in items:
+            doc = dict(item)
+            if not doc.get("id"):
+                doc["id"] = str(ObjectId())
+            doc["userId"] = user["id"]
+            doc.setdefault("createdAt", now)
+            doc["updatedAt"] = now
+            docs.append(doc)
+        if docs:
+            await db[kind].insert_many(docs)
+        imported[kind] = len(docs)
+    return imported
 
 
 # ---- Routes ----
@@ -273,6 +415,8 @@ logger = logging.getLogger("calendry")
 @app.on_event("startup")
 async def on_startup():
     await db.users.create_index("email", unique=True)
+    for kind in ITEM_KINDS:
+        await db[kind].create_index([("userId", 1), ("id", 1)], unique=True)
     # Seed admin
     admin_email = os.environ.get("ADMIN_EMAIL", "admin@calendry.app").lower()
     admin_password = os.environ.get("ADMIN_PASSWORD", "admin123")

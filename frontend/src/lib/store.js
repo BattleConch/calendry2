@@ -1,9 +1,13 @@
-// Per-user localStorage store for events, tasks, notes.
-import { useCallback, useEffect, useState } from "react";
+// Per-user collection store for events, tasks, notes, tags. The backend API
+// is the source of truth (see backend/server.py's /api/{kind} endpoints);
+// localStorage is kept only as a snappy/offline cache with the same shape it
+// always had, so a slow or briefly-unreachable network doesn't blank the UI.
+import { useCallback, useEffect, useRef, useState } from "react";
+import { api } from "./api";
 
 const KEY = (userId, kind) => `calendry.v1.${userId || "anon"}.${kind}`;
 
-function read(userId, kind) {
+function readCache(userId, kind) {
   try {
     const raw = localStorage.getItem(KEY(userId, kind));
     return raw ? JSON.parse(raw) : [];
@@ -11,30 +15,60 @@ function read(userId, kind) {
     return [];
   }
 }
-function write(userId, kind, list) {
-  localStorage.setItem(KEY(userId, kind), JSON.stringify(list));
+function writeCache(userId, kind, list) {
+  try {
+    localStorage.setItem(KEY(userId, kind), JSON.stringify(list));
+  } catch {
+    /* ignore quota errors */
+  }
 }
 
 // Exposed so callers that need to make a one-off decision based on whether a
 // collection already has stored data (e.g. seeding defaults) can read
-// directly from storage instead of relying on a hook's render-cycle state,
+// directly from the cache instead of relying on a hook's render-cycle state,
 // which can be stale for a render or two right after `userId` changes.
 export function readCollection(userId, kind) {
-  return read(userId, kind);
+  return readCache(userId, kind);
+}
+
+function makeId() {
+  return crypto.randomUUID();
 }
 
 export function useCollection(userId, kind) {
-  const [items, setItems] = useState(() => read(userId, kind));
+  const [items, setItemsState] = useState(() => readCache(userId, kind));
+  const loadedFor = useRef(null);
 
   useEffect(() => {
-    setItems(read(userId, kind));
+    if (!userId || !kind) {
+      setItemsState([]);
+      return;
+    }
+    // Show the cached copy immediately, then refresh from the server (the
+    // source of truth) as soon as it responds.
+    setItemsState(readCache(userId, kind));
+    loadedFor.current = `${userId}:${kind}`;
+    let cancelled = false;
+    api
+      .get(`/${kind}`)
+      .then(({ data }) => {
+        if (cancelled) return;
+        setItemsState(data);
+        writeCache(userId, kind, data);
+      })
+      .catch(() => {
+        // Offline / server unreachable: keep serving the cached copy.
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [userId, kind]);
 
   const save = useCallback(
     (updater) => {
-      setItems((prev) => {
+      setItemsState((prev) => {
         const next = typeof updater === "function" ? updater(prev) : updater;
-        write(userId, kind, next);
+        writeCache(userId, kind, next);
         return next;
       });
     },
@@ -43,28 +77,47 @@ export function useCollection(userId, kind) {
 
   const add = useCallback(
     (item) => {
-      const withId = { id: crypto.randomUUID(), createdAt: new Date().toISOString(), ...item };
+      const withId = { id: makeId(), createdAt: new Date().toISOString(), ...item };
       save((prev) => [withId, ...prev]);
+      api.post(`/${kind}`, withId).catch(() => {
+        // The optimistic local copy stays; a later full refresh (e.g. next
+        // login, or a manual refetch) will reconcile once back online.
+      });
       return withId;
     },
-    [save],
+    [save, kind],
   );
 
   const update = useCallback(
     (id, patch) => {
       save((prev) => prev.map((x) => (x.id === id ? { ...x, ...patch } : x)));
+      api.put(`/${kind}/${id}`, patch).catch(() => {});
     },
-    [save],
+    [save, kind],
   );
 
   const remove = useCallback(
     (id) => {
       save((prev) => prev.filter((x) => x.id !== id));
+      api.delete(`/${kind}/${id}`).catch(() => {});
     },
-    [save],
+    [save, kind],
   );
 
-  return { items, add, update, remove, setItems: save };
+  // Wholesale replace (e.g. tag seeding, bulk import/merge). Persists the
+  // full resulting list to the server so it stays the source of truth.
+  const setItems = useCallback(
+    (updater) => {
+      save((prev) => {
+        const next = typeof updater === "function" ? updater(prev) : updater;
+        api.put(`/${kind}`, { items: next }).catch(() => {});
+        return next;
+      });
+    },
+    [save, kind],
+  );
+
+  return { items, add, update, remove, setItems };
 }
 
 export const DEFAULT_TAGS = [
@@ -73,4 +126,3 @@ export const DEFAULT_TAGS = [
   { id: "school", label: "School", color: "#A8734A" },
   { id: "health", label: "Health", color: "#8C7A33" },
 ];
-
