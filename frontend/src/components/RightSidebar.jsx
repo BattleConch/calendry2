@@ -10,7 +10,7 @@ const FILTERS = [
   { id: "all", label: "All" },
 ];
 
-export default function RightSidebar({ tasks, notes, onAddTask, onAddNote, open = true, onToggle, onOpenDetail }) {
+export default function RightSidebar({ tasks, notes, onAddTask, onAddNote, open = true, onToggle, onOpenDetail, onToggleTask }) {
   const [tab, setTab] = useState("tasks");
   const [filter, setFilter] = useState("pending");
 
@@ -103,7 +103,7 @@ export default function RightSidebar({ tasks, notes, onAddTask, onAddNote, open 
                   <TaskRow
                     key={t.id}
                     task={t}
-                    onToggle={() => tasks.update(t.id, { completed: !t.completed })}
+                    onToggle={() => onToggleTask?.(t.id)}
                     onOpen={(ev) => onOpenDetail?.("task", t, ev)}
                   />
                 ))}

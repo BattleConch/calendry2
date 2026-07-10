@@ -6,11 +6,15 @@ import { useTagsCtx } from "@/lib/tags";
 
 export default function NotesPage({ notes, onCreate, onEdit, onOpenDetail }) {
   const { tags, getTag, getColor } = useTagsCtx();
-  const [tagId, setTagId] = useState("all");
+  const [selectedTags, setSelectedTags] = useState([]); // [] = all; may contain "none" and/or tag ids
+  const toggleTagFilter = (id) => {
+    if (id === "all") { setSelectedTags([]); return; }
+    setSelectedTags((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
   const list = useMemo(() => notes.items.filter((n) => {
     const t = getTag(n);
-    return tagId === "all" ? true : tagId === "none" ? !t : t?.id === tagId;
-  }), [notes.items, tagId, getTag]);
+    return selectedTags.length === 0 ? true : t ? selectedTags.includes(t.id) : selectedTags.includes("none");
+  }), [notes.items, selectedTags, getTag]);
   return (
     <div className="flex-1 overflow-y-auto p-10 max-w-6xl mx-auto w-full">
       <div className="flex items-end justify-between mb-8">
@@ -38,20 +42,23 @@ export default function NotesPage({ notes, onCreate, onEdit, onOpenDetail }) {
             { id: "all", label: "All", color: null },
             { id: "none", label: "None", color: null },
             ...tags,
-          ].map((t) => (
-            <button
-              key={t.id}
-              onClick={() => setTagId(t.id)}
-              data-testid={`notes-tag-${t.id}`}
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs transition-all border ${
-                tagId === t.id ? "bg-white text-clay-700" : "border-ivory-300 text-clay-600 hover:border-clay-500"
-              }`}
-              style={tagId === t.id && t.color ? { borderColor: t.color, color: t.color, background: t.color + "12" } : tagId === t.id ? { borderColor: "var(--clay-700)" } : undefined}
-            >
-              {t.color && <span className="w-1.5 h-1.5 rounded-full" style={{ background: t.color }} />}
-              {t.label}
-            </button>
-          ))}
+          ].map((t) => {
+            const active = t.id === "all" ? selectedTags.length === 0 : selectedTags.includes(t.id);
+            return (
+              <button
+                key={t.id}
+                onClick={() => toggleTagFilter(t.id)}
+                data-testid={`notes-tag-${t.id}`}
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs transition-all border ${
+                  active ? "bg-white text-clay-700" : "border-ivory-300 text-clay-600 hover:border-clay-500"
+                }`}
+                style={active && t.color ? { borderColor: t.color, color: t.color, background: t.color + "12" } : active ? { borderColor: "var(--clay-700)" } : undefined}
+              >
+                {t.color && <span className="w-1.5 h-1.5 rounded-full" style={{ background: t.color }} />}
+                {t.label}
+              </button>
+            );
+          })}
         </div>
         {list.length === 0 ? (
           <div className="text-center text-clay-400 italic py-16">No notes match this tag.</div>

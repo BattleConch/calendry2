@@ -1,8 +1,10 @@
 import React, { useState } from "react";
 import { motion } from "framer-motion";
-import { X, Trash2 } from "lucide-react";
+import { X, Trash2, Repeat } from "lucide-react";
 import { dayjs } from "@/lib/dates";
 import { useTagsCtx } from "@/lib/tags";
+import { summarizeRecurrence } from "@/lib/recurrence";
+import RecurrencePopup from "@/components/RecurrencePopup";
 
 function Backdrop({ onClose, children, testid }) {
   return (
@@ -180,6 +182,95 @@ function TagChip({ children, active, onClick, color }) {
   );
 }
 
+// "Repeat" control shown next to the date/time fields — opens the Custom
+// recurrence popup and shows a plain-language summary of the current rule.
+function RepeatRow({ recurrence, onChange, baseDate }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mt-3">
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        data-testid="repeat-button"
+        className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs border transition-all ${
+          recurrence ? "border-clay-700 bg-clay-700 text-ivory-100" : "border-ivory-300 text-clay-600 hover:border-clay-500 hover:text-clay-700"
+        }`}
+      >
+        <Repeat className="w-3.5 h-3.5" />
+        {summarizeRecurrence(recurrence)}
+      </button>
+      {open && (
+        <RecurrencePopup
+          initial={recurrence}
+          baseDate={baseDate}
+          onCancel={() => setOpen(false)}
+          onSave={(rule) => {
+            onChange(rule);
+            setOpen(false);
+          }}
+          onClear={
+            recurrence
+              ? () => {
+                  onChange(null);
+                  setOpen(false);
+                }
+              : undefined
+          }
+        />
+      )}
+    </div>
+  );
+}
+
+// Shown on save/delete of an item that already has a recurrence rule — lets
+// the user choose whether the change applies to just this occurrence or the
+// whole series, mirroring Google Calendar's edit/delete prompt.
+function RecurrenceScopeDialog({ verb, onChoose, onCancel }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      onClick={onCancel}
+      data-testid="recurrence-scope-backdrop"
+      className="fixed inset-0 z-[65] bg-clay-800/25 backdrop-blur-sm flex items-center justify-center p-4"
+    >
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95, y: 8 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.95, y: 8 }}
+        transition={{ type: "spring", stiffness: 340, damping: 30 }}
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-sm bg-white rounded-[1.5rem] border border-ivory-300 shadow-[0_30px_80px_-24px_rgba(74,63,53,0.45)] p-6"
+      >
+        <h3 className="font-serif text-xl text-clay-700 mb-1">{verb} recurring item</h3>
+        <p className="text-sm text-clay-500 mb-5">This item repeats. What would you like to {verb.toLowerCase()}?</p>
+        <div className="flex flex-col gap-2">
+          <button
+            type="button"
+            onClick={() => onChoose("this")}
+            data-testid="scope-this"
+            className="w-full px-4 py-2.5 rounded-xl border border-ivory-300 text-clay-700 hover:bg-ivory-100 transition-colors text-sm font-medium"
+          >
+            This occurrence
+          </button>
+          <button
+            type="button"
+            onClick={() => onChoose("all")}
+            data-testid="scope-all"
+            className="w-full px-4 py-2.5 rounded-xl bg-clay-700 text-ivory-100 hover:bg-clay-800 transition-colors text-sm font-medium"
+          >
+            All occurrences
+          </button>
+          <button type="button" onClick={onCancel} data-testid="scope-cancel" className="w-full px-4 py-2 rounded-xl text-clay-500 hover:text-clay-700 transition-colors text-sm">
+            Cancel
+          </button>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+}
+
 function Actions({ onCancel, onSave, saveLabel = "Save", onDelete }) {
   return (
     <div className="flex items-center justify-end gap-3 mt-8">
@@ -223,18 +314,31 @@ export function EventModal({ initial, date, endDate, onClose, onSave, onDelete }
   const [end, setEnd] = useState(endBase.format("HH:mm"));
   const [desc, setDesc] = useState(initial?.description || "");
   const [tagId, setTagId] = useState(initial?.tagId ?? initial?.tag?.id ?? tags[0]?.id ?? null);
+  const [recurrence, setRecurrence] = useState(initial?.recurrence || null);
   const color = tags.find((t) => t.id === tagId)?.color || "#735E4F";
+  const isRecurring = !!initial?.recurrence;
+  const [scopeRequest, setScopeRequest] = useState(null); // { type: 'save' | 'delete', payload? }
+
+  const buildPayload = () => ({
+    title: title.trim() || "Untitled event",
+    start: dayjs(`${dt}T${start}`).toISOString(),
+    end: dayjs(`${dt}T${end}`).toISOString(),
+    description: desc,
+    tagId,
+    allDay: false,
+    recurrence,
+  });
 
   const submit = (e) => {
     e.preventDefault();
-    onSave({
-      title: title.trim() || "Untitled event",
-      start: dayjs(`${dt}T${start}`).toISOString(),
-      end: dayjs(`${dt}T${end}`).toISOString(),
-      description: desc,
-      tagId,
-      allDay: false,
-    });
+    const payload = buildPayload();
+    if (isRecurring) setScopeRequest({ type: "save", payload });
+    else onSave(payload);
+  };
+
+  const handleDeleteClick = () => {
+    if (isRecurring) setScopeRequest({ type: "delete" });
+    else onDelete();
   };
 
   return (
@@ -253,6 +357,7 @@ export function EventModal({ initial, date, endDate, onClose, onSave, onDelete }
               <input type="time" value={end} onChange={(e) => setEnd(e.target.value)} className={inputCls} data-testid="event-end" />
             </Labeled>
           </div>
+          <RepeatRow recurrence={recurrence} onChange={setRecurrence} baseDate={dt} />
         </div>
 
         <div className="mt-6">
@@ -262,8 +367,19 @@ export function EventModal({ initial, date, endDate, onClose, onSave, onDelete }
         </div>
 
         <div className="mt-6"><TagRow tagId={tagId} setTagId={setTagId} /></div>
-        <Actions onCancel={onClose} saveLabel="Save event" onDelete={onDelete} />
+        <Actions onCancel={onClose} saveLabel="Save event" onDelete={onDelete ? handleDeleteClick : undefined} />
       </form>
+      {scopeRequest && (
+        <RecurrenceScopeDialog
+          verb={scopeRequest.type === "save" ? "Save" : "Delete"}
+          onCancel={() => setScopeRequest(null)}
+          onChoose={(scope) => {
+            if (scopeRequest.type === "save") onSave(scopeRequest.payload, scope);
+            else onDelete(scope);
+            setScopeRequest(null);
+          }}
+        />
+      )}
     </Backdrop>
   );
 }
@@ -276,16 +392,29 @@ export function TaskModal({ initial, date, onClose, onSave, onDelete }) {
   const [time, setTime] = useState(base.format("HH:mm"));
   const [priority, setPriority] = useState(initial?.priority || "medium");
   const [tagId, setTagId] = useState(initial?.tagId ?? initial?.tag?.id ?? null);
+  const [recurrence, setRecurrence] = useState(initial?.recurrence || null);
+  const isRecurring = !!initial?.recurrence;
+  const [scopeRequest, setScopeRequest] = useState(null);
+
+  const buildPayload = () => ({
+    title: title.trim() || "Untitled task",
+    due: dayjs(`${dt}T${time}`).toISOString(),
+    priority,
+    tagId,
+    completed: initial?.completed || false,
+    recurrence,
+  });
 
   const submit = (e) => {
     e.preventDefault();
-    onSave({
-      title: title.trim() || "Untitled task",
-      due: dayjs(`${dt}T${time}`).toISOString(),
-      priority,
-      tagId,
-      completed: initial?.completed || false,
-    });
+    const payload = buildPayload();
+    if (isRecurring) setScopeRequest({ type: "save", payload });
+    else onSave(payload);
+  };
+
+  const handleDeleteClick = () => {
+    if (isRecurring) setScopeRequest({ type: "delete" });
+    else onDelete();
   };
 
   return (
@@ -299,6 +428,7 @@ export function TaskModal({ initial, date, onClose, onSave, onDelete }) {
           <Labeled label="Due">
             <DateTimePicker date={dt} time={time} onDateChange={setDt} onTimeChange={setTime} testidPrefix="task" />
           </Labeled>
+          <RepeatRow recurrence={recurrence} onChange={setRecurrence} baseDate={dt} />
         </div>
 
         <div className="mt-6">
@@ -312,8 +442,19 @@ export function TaskModal({ initial, date, onClose, onSave, onDelete }) {
         </div>
 
         <div className="mt-6"><TagRow tagId={tagId} setTagId={setTagId} /></div>
-        <Actions onCancel={onClose} saveLabel="Save task" onDelete={onDelete} />
+        <Actions onCancel={onClose} saveLabel="Save task" onDelete={onDelete ? handleDeleteClick : undefined} />
       </form>
+      {scopeRequest && (
+        <RecurrenceScopeDialog
+          verb={scopeRequest.type === "save" ? "Save" : "Delete"}
+          onCancel={() => setScopeRequest(null)}
+          onChoose={(scope) => {
+            if (scopeRequest.type === "save") onSave(scopeRequest.payload, scope);
+            else onDelete(scope);
+            setScopeRequest(null);
+          }}
+        />
+      )}
     </Backdrop>
   );
 }

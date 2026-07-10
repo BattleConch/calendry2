@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/lib/auth";
 import { useCollection } from "@/lib/store";
 import { dayjs } from "@/lib/dates";
+import { expandCollection, applyOccurrencePatch, applyOccurrenceDelete } from "@/lib/recurrence";
 import TopBar from "@/components/TopBar";
 import LeftSidebar from "@/components/LeftSidebar";
 import RightSidebar from "@/components/RightSidebar";
@@ -23,6 +24,21 @@ export default function CalendarApp() {
   const events = useCollection(uid, "events");
   const tasks = useCollection(uid, "tasks");
   const notes = useCollection(uid, "notes");
+
+  // Recurring events/tasks are expanded into virtual occurrences at render
+  // time (never persisted individually) — every calendar view / list below
+  // consumes these expanded arrays instead of the raw stored items.
+  const expandedEvents = useMemo(() => expandCollection(events.items, "start"), [events.items]);
+  const expandedTasks = useMemo(() => expandCollection(tasks.items, "due"), [tasks.items]);
+
+  const applyItemUpdate = useCallback((kind, id, patch, scope) => {
+    applyOccurrencePatch(collectionFor(kind), id, patch, scope);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [events, tasks, notes]);
+  const applyItemDelete = useCallback((kind, id, scope) => {
+    applyOccurrenceDelete(collectionFor(kind), id, scope);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [events, tasks, notes]);
 
   const [settings, setSettings] = useState(() => loadSettings(uid));
   const [showSettings, setShowSettings] = useState(false);
@@ -125,32 +141,35 @@ export default function CalendarApp() {
   };
   const goToday = () => { setDirection(0); setCursor(dayjs()); };
 
-  // Drag-to-reschedule handlers (Day/Week hourly grid)
+  // Drag-to-reschedule handlers (Day/Week hourly grid). Dragging a recurring
+  // occurrence only moves that single occurrence (recorded as an exception),
+  // never the whole series — dragging the whole series is done via the edit
+  // modal's "All occurrences" scope instead.
   const moveEvent = useCallback((id, startIso, endIso) => {
-    events.update(id, { start: startIso, end: endIso });
-  }, [events]);
+    applyItemUpdate("event", id, { start: startIso, end: endIso }, "this");
+  }, [applyItemUpdate]);
   const moveTask = useCallback((id, dueIso) => {
-    tasks.update(id, { due: dueIso });
-  }, [tasks]);
+    applyItemUpdate("task", id, { due: dueIso }, "this");
+  }, [applyItemUpdate]);
 
   // Drag-and-drop between days (Month view + all-day rows) — preserves time-of-day.
   const moveToDay = useCallback((kind, id, day) => {
     if (kind === "event") {
-      const e = events.items.find((x) => x.id === id);
+      const e = expandedEvents.find((x) => x.id === id);
       if (!e) return;
       const start = dayjs(e.start);
       const end = e.end ? dayjs(e.end) : start.add(1, "hour");
       const duration = end.diff(start, "minute");
       const newStart = day.hour(start.hour()).minute(start.minute()).second(0);
-      events.update(id, { start: newStart.toISOString(), end: newStart.add(duration, "minute").toISOString() });
+      applyItemUpdate("event", id, { start: newStart.toISOString(), end: newStart.add(duration, "minute").toISOString() }, "this");
     } else if (kind === "task") {
-      const t = tasks.items.find((x) => x.id === id);
+      const t = expandedTasks.find((x) => x.id === id);
       if (!t) return;
       const due = t.due ? dayjs(t.due) : day;
       const newDue = day.hour(due.hour()).minute(due.minute()).second(0);
-      tasks.update(id, { due: newDue.toISOString() });
+      applyItemUpdate("task", id, { due: newDue.toISOString() }, "this");
     }
-  }, [events, tasks]);
+  }, [expandedEvents, expandedTasks, applyItemUpdate]);
 
   return (
     <div className="h-screen w-full flex flex-col bg-ivory-100 text-clay-700 overflow-hidden">
@@ -172,8 +191,8 @@ export default function CalendarApp() {
           cursor={cursor}
           setCursor={setCursor}
           openCreate={openCreate}
-          events={events.items}
-          tasks={tasks.items}
+          events={expandedEvents}
+          tasks={expandedTasks}
           view={view}
           onOpenDetail={openDetail}
         />
@@ -190,8 +209,8 @@ export default function CalendarApp() {
             >
               {tab === "home" && (
                 <HomePage
-                  events={events.items}
-                  tasks={tasks.items}
+                  events={expandedEvents}
+                  tasks={expandedTasks}
                   notes={notes.items}
                   cursor={cursor}
                   onCreate={(kind, d) => openCreate(kind, d)}
@@ -202,8 +221,8 @@ export default function CalendarApp() {
               {tab === "calendar" && view === "day" && (
                 <DayView
                   cursor={cursor}
-                  events={events.items}
-                  tasks={tasks.items}
+                  events={expandedEvents}
+                  tasks={expandedTasks}
                   onCreate={(d, endD) => openCreate("event", d, endD)}
                   onEdit={openDetail.bind(null, "event")}
                   onEditTask={openDetail.bind(null, "task")}
@@ -217,8 +236,8 @@ export default function CalendarApp() {
               {tab === "calendar" && view === "week" && (
                 <WeekView
                   cursor={cursor}
-                  events={events.items}
-                  tasks={tasks.items}
+                  events={expandedEvents}
+                  tasks={expandedTasks}
                   onCreate={(d, endD) => openCreate("event", d, endD)}
                   onEdit={openDetail.bind(null, "event")}
                   onEditTask={openDetail.bind(null, "task")}
@@ -232,8 +251,8 @@ export default function CalendarApp() {
               {tab === "calendar" && view === "month" && (
                 <MonthView
                   cursor={cursor}
-                  events={events.items}
-                  tasks={tasks.items}
+                  events={expandedEvents}
+                  tasks={expandedTasks}
                   onCreate={(d) => openCreate("event", d)}
                   onEdit={openDetail.bind(null, "event")}
                   onEditTask={openDetail.bind(null, "task")}
@@ -244,7 +263,12 @@ export default function CalendarApp() {
                 />
               )}
               {tab === "tasks" && (
-                <TasksPage tasks={tasks} onCreate={() => openCreate("task")} onOpenDetail={openDetail} />
+                <TasksPage
+                  items={expandedTasks}
+                  onToggle={(id) => applyItemUpdate("task", id, { completed: !expandedTasks.find((t) => t.id === id)?.completed }, "this")}
+                  onCreate={() => openCreate("task")}
+                  onOpenDetail={openDetail}
+                />
               )}
               {tab === "notes" && (
                 <NotesPage notes={notes} onCreate={() => openCreate("note")} onOpenDetail={openDetail} />
@@ -255,7 +279,8 @@ export default function CalendarApp() {
         </main>
 
         <RightSidebar
-          tasks={tasks}
+          tasks={{ items: expandedTasks }}
+          onToggleTask={(id) => applyItemUpdate("task", id, { completed: !expandedTasks.find((t) => t.id === id)?.completed }, "this")}
           notes={notes}
           onAddTask={() => openCreate("task")}
           onAddNote={() => openCreate("note")}
@@ -276,14 +301,15 @@ export default function CalendarApp() {
           closeDetail();
           openEdit(kind, item);
         }}
-        onDelete={() => {
+        onDelete={(scope) => {
           const { kind, item } = detail;
-          collectionFor(kind).remove(item.id);
+          if (item.recurrence && !scope) return; // wait for scope choice from the popover
+          applyItemDelete(kind, item.id, scope);
           closeDetail();
         }}
         onToggleComplete={() => {
           const { item } = detail;
-          tasks.update(item.id, { completed: !item.completed });
+          applyItemUpdate("task", item.id, { completed: !item.completed }, "this");
           setDetail((d) => (d ? { ...d, item: { ...d.item, completed: !d.item.completed } } : d));
         }}
       />
@@ -306,15 +332,15 @@ export default function CalendarApp() {
             date={modal.date}
             endDate={modal.endDate}
             onClose={closeModal}
-            onSave={(payload) => {
-              if (modal.data) events.update(modal.data.id, payload);
+            onSave={(payload, scope) => {
+              if (modal.data) applyItemUpdate("event", modal.data.id, payload, scope);
               else events.add(payload);
               closeModal();
             }}
             onDelete={
               modal.data
-                ? () => {
-                    events.remove(modal.data.id);
+                ? (scope) => {
+                    applyItemDelete("event", modal.data.id, scope);
                     closeModal();
                   }
                 : undefined
@@ -326,15 +352,15 @@ export default function CalendarApp() {
             initial={modal.data}
             date={modal.date}
             onClose={closeModal}
-            onSave={(payload) => {
-              if (modal.data) tasks.update(modal.data.id, payload);
+            onSave={(payload, scope) => {
+              if (modal.data) applyItemUpdate("task", modal.data.id, payload, scope);
               else tasks.add(payload);
               closeModal();
             }}
             onDelete={
               modal.data
-                ? () => {
-                    tasks.remove(modal.data.id);
+                ? (scope) => {
+                    applyItemDelete("task", modal.data.id, scope);
                     closeModal();
                   }
                 : undefined

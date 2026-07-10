@@ -10,16 +10,20 @@ const FILTERS = [
   { id: "completed", label: "Completed" },
 ];
 
-export default function TasksPage({ tasks, onCreate, onEdit, onOpenDetail }) {
+export default function TasksPage({ items, onCreate, onEdit, onOpenDetail, onToggle }) {
   const { tags, getTag, getColor } = useTagsCtx();
   const [filter, setFilter] = useState("all");
-  const [tagId, setTagId] = useState("all"); // 'all' | 'none' | tag.id
-  const list = useMemo(() => tasks.items.filter((t) => {
+  const [selectedTags, setSelectedTags] = useState([]); // [] = all; may contain "none" and/or tag ids
+  const toggleTagFilter = (id) => {
+    if (id === "all") { setSelectedTags([]); return; }
+    setSelectedTags((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+  const list = useMemo(() => items.filter((t) => {
     const statusOk = filter === "all" ? true : filter === "pending" ? !t.completed : t.completed;
     const tag = getTag(t);
-    const tagOk = tagId === "all" ? true : tagId === "none" ? !tag : tag?.id === tagId;
+    const tagOk = selectedTags.length === 0 ? true : tag ? selectedTags.includes(tag.id) : selectedTags.includes("none");
     return statusOk && tagOk;
-  }), [tasks.items, filter, tagId, getTag]);
+  }), [items, filter, selectedTags, getTag]);
 
   return (
     <div className="flex-1 overflow-y-auto p-10 max-w-4xl mx-auto w-full">
@@ -28,7 +32,7 @@ export default function TasksPage({ tasks, onCreate, onEdit, onOpenDetail }) {
           <div className="text-xs uppercase tracking-widest text-clay-500 mb-2">All tasks</div>
           <h1 className="font-serif text-5xl tracking-tight text-clay-700">Tasks</h1>
           <p className="text-clay-500 mt-2 text-sm">
-            {tasks.items.filter((t) => !t.completed).length} open · {tasks.items.filter((t) => t.completed).length} done
+            {items.filter((t) => !t.completed).length} open · {items.filter((t) => t.completed).length} done
           </p>
         </div>
         <button
@@ -59,14 +63,14 @@ export default function TasksPage({ tasks, onCreate, onEdit, onOpenDetail }) {
 
       <div className="flex gap-2 mb-6 flex-wrap items-center">
         <span className="text-xs uppercase tracking-widest text-clay-500 mr-1">Tag</span>
-        <TagFilterChip active={tagId === "all"} onClick={() => setTagId("all")} label="All" testid="tasks-tag-all" />
-        <TagFilterChip active={tagId === "none"} onClick={() => setTagId("none")} label="None" testid="tasks-tag-none" />
+        <TagFilterChip active={selectedTags.length === 0} onClick={() => toggleTagFilter("all")} label="All" testid="tasks-tag-all" />
+        <TagFilterChip active={selectedTags.includes("none")} onClick={() => toggleTagFilter("none")} label="None" testid="tasks-tag-none" />
         {tags.map((t) => (
           <TagFilterChip
             key={t.id}
-            active={tagId === t.id}
+            active={selectedTags.includes(t.id)}
             color={t.color}
-            onClick={() => setTagId(t.id)}
+            onClick={() => toggleTagFilter(t.id)}
             label={t.label}
             testid={`tasks-tag-${t.id}`}
           />
@@ -91,7 +95,7 @@ export default function TasksPage({ tasks, onCreate, onEdit, onOpenDetail }) {
                 style={{ borderLeft: `4px solid ${tag ? color : "transparent"}` }}
               >
                 <button
-                  onClick={() => tasks.update(t.id, { completed: !t.completed })}
+                  onClick={() => onToggle(t.id)}
                   className={`w-5 h-5 rounded-md border-2 flex items-center justify-center transition-all ${
                     t.completed
                       ? "bg-olive-500 border-olive-500"

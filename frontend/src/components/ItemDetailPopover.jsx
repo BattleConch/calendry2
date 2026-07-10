@@ -23,6 +23,7 @@ export default function ItemDetailPopover({ open, kind, item, anchorRect, onClos
   const { getTag, getColor } = useTagsCtx();
   const ref = useRef(null);
   const [pos, setPos] = useState(null);
+  const [askScope, setAskScope] = useState(false);
 
   useLayoutEffect(() => {
     if (!open || !anchorRect) {
@@ -152,7 +153,7 @@ export default function ItemDetailPopover({ open, kind, item, anchorRect, onClos
 
           <div className="mt-5 pt-4 border-t border-ivory-200 flex items-center justify-end gap-2">
             <button
-              onClick={onDelete}
+              onClick={() => (item.recurrence ? setAskScope(true) : onDelete())}
               data-testid="detail-delete"
               className="mr-auto p-2 rounded-full text-clay-500 hover:text-[#A35C65] hover:bg-[#F5E4E6] transition-colors"
               aria-label="Delete"
@@ -170,6 +171,49 @@ export default function ItemDetailPopover({ open, kind, item, anchorRect, onClos
           </div>
         </div>
       </motion.div>
+      {askScope && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={() => setAskScope(false)}
+          data-testid="detail-scope-backdrop"
+          className="fixed inset-0 z-[80] bg-clay-800/25 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95, y: 8 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95, y: 8 }}
+            transition={{ type: "spring", stiffness: 340, damping: 30 }}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm bg-white rounded-[1.5rem] border border-ivory-300 shadow-[0_30px_80px_-24px_rgba(74,63,53,0.45)] p-6"
+          >
+            <h3 className="font-serif text-xl text-clay-700 mb-1">Delete recurring item</h3>
+            <p className="text-sm text-clay-500 mb-5">This item repeats. What would you like to delete?</p>
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => { setAskScope(false); onDelete("this"); }}
+                data-testid="detail-scope-this"
+                className="w-full px-4 py-2.5 rounded-xl border border-ivory-300 text-clay-700 hover:bg-ivory-100 transition-colors text-sm font-medium"
+              >
+                This occurrence
+              </button>
+              <button
+                type="button"
+                onClick={() => { setAskScope(false); onDelete("all"); }}
+                data-testid="detail-scope-all"
+                className="w-full px-4 py-2.5 rounded-xl bg-clay-700 text-ivory-100 hover:bg-clay-800 transition-colors text-sm font-medium"
+              >
+                All occurrences
+              </button>
+              <button type="button" onClick={() => setAskScope(false)} data-testid="detail-scope-cancel" className="w-full px-4 py-2 rounded-xl text-clay-500 hover:text-clay-700 transition-colors text-sm">
+                Cancel
+              </button>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
     </AnimatePresence>
   );
 }
