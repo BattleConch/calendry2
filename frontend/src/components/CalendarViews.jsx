@@ -1,7 +1,9 @@
 import React, { useMemo, useState, useRef, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { Repeat } from "lucide-react";
 import { dayjs, weekDays, monthGrid, HOURS, isToday, sameDay } from "@/lib/dates";
 import { useTagsCtx } from "@/lib/tags";
+import { summarizeRecurrence } from "@/lib/recurrence";
 
 const HOUR_H = 56; // px per hour row
 const SNAP_MIN = 15;
@@ -79,7 +81,14 @@ function EventChip({ e, onClick, style, compact, draggableDnd, onDragHandleDown 
       }`}
       data-testid={`event-${e.id}`}
     >
-      <span className="font-semibold">{e.title || "Untitled"}</span>
+      <span className="inline-flex items-center gap-1">
+        {e._isRecurring && (
+          <span title={summarizeRecurrence(e.recurrence)} data-testid={`event-recurring-icon-${e.id}`}>
+            <Repeat className="w-3 h-3 shrink-0 opacity-80" />
+          </span>
+        )}
+        <span className="font-semibold">{e.title || "Untitled"}</span>
+      </span>
       {!compact && <span className="ml-1.5 opacity-85">{dayjs(e.start).format("h:mm A")}</span>}
     </motion.button>
   );
@@ -112,7 +121,14 @@ function TaskPill({ t, onClick, draggableDnd, onDragHandleDown }) {
       }`}
       data-testid={`task-pill-${t.id}`}
     >
-      <span className="font-medium">✓ {t.title || "Task"}</span>
+      <span className="font-medium inline-flex items-center gap-1">
+        ✓ {t.title || "Task"}
+        {t._isRecurring && (
+          <span title={summarizeRecurrence(t.recurrence)} data-testid={`task-recurring-icon-${t.id}`}>
+            <Repeat className="w-3 h-3 shrink-0 opacity-80" />
+          </span>
+        )}
+      </span>
     </motion.button>
   );
 }

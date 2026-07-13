@@ -1,8 +1,9 @@
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, ChevronRight } from "lucide-react";
+import { Plus, ChevronRight, Repeat } from "lucide-react";
 import { dayjs } from "@/lib/dates";
 import { useTagsCtx } from "@/lib/tags";
+import { summarizeRecurrence } from "@/lib/recurrence";
 
 const FILTERS = [
   { id: "pending", label: "Pending" },
@@ -184,8 +185,13 @@ function TaskRow({ task, onToggle, onOpen }) {
         )}
       </button>
       <div className="min-w-0 flex-1">
-        <div className={`text-sm transition-all ${task.completed ? "line-through text-clay-400" : "text-clay-700"}`}>
+        <div className={`text-sm transition-all inline-flex items-center gap-1.5 ${task.completed ? "line-through text-clay-400" : "text-clay-700"}`}>
           {task.title}
+          {task._isRecurring && (
+            <span title={summarizeRecurrence(task.recurrence)} data-testid={`task-row-recurring-icon-${task.id}`}>
+              <Repeat className="w-3 h-3 shrink-0 opacity-70" />
+            </span>
+          )}
         </div>
         {task.due && (
           <div className="text-[11px] text-clay-500 mt-0.5">

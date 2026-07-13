@@ -1,8 +1,9 @@
 import React, { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus } from "lucide-react";
+import { Plus, Repeat } from "lucide-react";
 import { dayjs } from "@/lib/dates";
 import { useTagsCtx } from "@/lib/tags";
+import { summarizeRecurrence } from "@/lib/recurrence";
 
 const FILTERS = [
   { id: "all", label: "All" },
@@ -119,7 +120,14 @@ export default function TasksPage({ items, onCreate, onEdit, onOpenDetail, onTog
                     t.completed ? "line-through text-clay-400" : "text-clay-700"
                   }`}
                 >
-                  <div className="font-medium">{t.title}</div>
+                  <div className="font-medium inline-flex items-center gap-1.5">
+                    {t.title}
+                    {t._isRecurring && (
+                      <span title={summarizeRecurrence(t.recurrence)} data-testid={`tasks-row-recurring-icon-${t.id}`}>
+                        <Repeat className="w-3.5 h-3.5 shrink-0 opacity-70" />
+                      </span>
+                    )}
+                  </div>
                   {t.due && (
                     <div className="text-xs text-clay-500 mt-0.5">
                       {dayjs(t.due).format("ddd, MMM D · h:mm A")}
