@@ -137,7 +137,7 @@ class SyncIn(BaseModel):
 # rather than pinning every field here. Each item keeps its own client-issued
 # "id" (a UUID string) as the stable identifier the frontend already uses;
 # Mongo's _id is internal only.
-ITEM_KINDS = ("events", "tasks", "notes", "tags")
+ITEM_KINDS = ("events", "tasks", "notes", "tags", "settings")
 
 
 class ItemIn(BaseModel):
@@ -155,6 +155,7 @@ class ImportIn(BaseModel):
     tasks: list[dict[str, Any]] = []
     notes: list[dict[str, Any]] = []
     tags: list[dict[str, Any]] = []
+    settings: list[dict[str, Any]] = []
 
 
 def _kind_or_404(kind: str) -> str:
