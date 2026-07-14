@@ -114,7 +114,7 @@ export default function ItemDetailPopover({ open, kind, item, anchorRect, onClos
           )}
 
           {kind === "task" && (
-            <div className="mt-3 flex flex-wrap items-center gap-2">
+            <div className="mt-3 space-y-1.5">
               {item.due && (
                 <div className="text-sm text-clay-600 flex items-center gap-2">
                   <Clock className="w-3.5 h-3.5 shrink-0" />
@@ -122,7 +122,7 @@ export default function ItemDetailPopover({ open, kind, item, anchorRect, onClos
                 </div>
               )}
               {item.priority && (
-                <span className="text-[10px] uppercase tracking-widest text-clay-500">{item.priority} priority</span>
+                <div className="text-[10px] uppercase tracking-widest text-clay-500">{item.priority} priority</div>
               )}
             </div>
           )}

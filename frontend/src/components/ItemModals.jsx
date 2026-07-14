@@ -1,20 +1,59 @@
-import React, { useState } from "react";
-import { motion } from "framer-motion";
-import { X, Trash2, Repeat, Link2, Image as ImageIcon } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { X, Trash2, Repeat, Link2, Image as ImageIcon, AlertTriangle } from "lucide-react";
 import { dayjs } from "@/lib/dates";
 import { useTagsCtx } from "@/lib/tags";
 import { summarizeRecurrence } from "@/lib/recurrence";
 import { fileToDataUrl } from "@/lib/images";
 import RecurrencePopup from "@/components/RecurrencePopup";
 
-function Backdrop({ onClose, children, testid, size = "max-w-2xl" }) {
+// Tracks whether a form's fields have changed from their initial values —
+// the snapshot is captured once (on first render) and compared against the
+// live values on every render. Used to guard against losing unsaved work
+// when the user clicks outside a modal.
+function useDirty(snapshot) {
+  const initialRef = useRef(JSON.stringify(snapshot));
+  return JSON.stringify(snapshot) !== initialRef.current;
+}
+
+// Backdrop: clicking outside a clean form closes it immediately. Clicking
+// outside a dirty (edited but unsaved) form instead shakes the modal, flashes
+// its outline red, and drops in a toast with Discard/Save actions — so an
+// accidental outside click can no longer silently discard progress.
+function Backdrop({ onClose, children, testid, size = "max-w-2xl", isDirty = false, formRef }) {
+  const [shake, setShake] = useState(false);
+  const [showToast, setShowToast] = useState(false);
+  const shakeTimer = useRef(null);
+  const toastTimer = useRef(null);
+
+  useEffect(
+    () => () => {
+      clearTimeout(shakeTimer.current);
+      clearTimeout(toastTimer.current);
+    },
+    []
+  );
+
+  const attemptClose = () => {
+    if (!isDirty) {
+      onClose();
+      return;
+    }
+    setShake(true);
+    clearTimeout(shakeTimer.current);
+    shakeTimer.current = setTimeout(() => setShake(false), 500);
+    setShowToast(true);
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setShowToast(false), 5000);
+  };
+
   return (
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.2 }}
-      onClick={onClose}
+      onClick={attemptClose}
       data-testid={testid}
       className="fixed inset-0 z-50 bg-clay-800/25 backdrop-blur-sm flex items-center justify-center p-4"
     >
@@ -25,10 +64,56 @@ function Backdrop({ onClose, children, testid, size = "max-w-2xl" }) {
         exit={{ opacity: 0, scale: 0.96, y: 8 }}
         transition={{ type: "spring", stiffness: 300, damping: 26 }}
         onClick={(e) => e.stopPropagation()}
-        className={`w-full ${size} bg-white rounded-[2rem] border border-ivory-300 shadow-[0_30px_80px_-30px_rgba(74,63,53,0.35)] p-8 md:p-10 relative max-h-[90vh] overflow-y-auto`}
+        className={`w-full ${size} bg-white rounded-[2rem] border shadow-[0_30px_80px_-30px_rgba(74,63,53,0.35)] p-8 md:p-10 relative max-h-[90vh] overflow-y-auto transition-colors duration-500 ${
+          shake ? "animate-shake border-[#A35C65]" : "border-ivory-300"
+        }`}
       >
         {children}
       </motion.div>
+
+      <AnimatePresence>
+        {showToast && (
+          <motion.div
+            key="unsaved-toast"
+            initial={{ opacity: 0, y: 64 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 64 }}
+            transition={{ type: "spring", stiffness: 340, damping: 30 }}
+            onClick={(e) => e.stopPropagation()}
+            data-testid="unsaved-toast"
+            className="fixed bottom-8 left-1/2 -translate-x-1/2 z-[90] w-[min(92vw,380px)] bg-[#A35C65]/95 text-white rounded-2xl shadow-[0_24px_60px_-18px_rgba(74,20,26,0.55)] px-5 py-4"
+          >
+            <div className="flex items-center gap-2 text-sm font-medium">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              You have unsaved changes
+            </div>
+            <div className="flex items-center gap-2 mt-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowToast(false);
+                  onClose();
+                }}
+                data-testid="unsaved-discard"
+                className="flex-1 px-3 py-1.5 rounded-full border border-white/50 text-white text-sm hover:bg-white/10 transition-colors"
+              >
+                Discard
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowToast(false);
+                  formRef?.current?.requestSubmit ? formRef.current.requestSubmit() : formRef?.current?.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+                }}
+                data-testid="unsaved-save"
+                className="flex-1 px-3 py-1.5 rounded-full bg-white text-[#A35C65] text-sm font-semibold hover:bg-white/90 transition-colors"
+              >
+                Save
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </motion.div>
   );
 }
@@ -174,7 +259,7 @@ function TagChip({ children, active, onClick, color }) {
         active && color
           ? { borderLeft: `4px solid ${color}`, borderTop: `1px solid ${color}55`, borderRight: `1px solid ${color}55`, borderBottom: `1px solid ${color}55`, color, background: color + "12" }
           : active
-          ? { borderColor: "var(--clay-700)" }
+          ? { borderColor: "var(--accent)" }
           : undefined
       }
     >
@@ -242,10 +327,10 @@ function LinksField({ links, setLinks }) {
 
 // "Repeat" control shown next to the date/time fields — opens the Custom
 // recurrence popup and shows a plain-language summary of the current rule.
-function RepeatRow({ recurrence, onChange, baseDate }) {
+function RepeatRow({ recurrence, onChange, baseDate, inline = false }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="mt-3">
+    <div className={inline ? "" : "mt-3"}>
       <button
         type="button"
         onClick={() => setOpen(true)}
@@ -361,15 +446,20 @@ function Actions({ onCancel, onSave, saveLabel = "Save", onDelete }) {
   );
 }
 
+const pillInputCls =
+  "bg-ivory-100 border border-ivory-300 rounded-full px-4 py-2 text-sm text-clay-700 focus:outline-none focus:border-clay-700 transition-colors";
+
 // EVENT MODAL
 export function EventModal({ initial, date, endDate, onClose, onSave, onDelete }) {
   const { tags } = useTagsCtx();
   const base = initial ? dayjs(initial.start) : date || dayjs();
   const endBase = initial ? dayjs(initial.end) : endDate || base.add(1, "hour");
+  const formRef = useRef(null);
   const [title, setTitle] = useState(initial?.title || "");
   const [dt, setDt] = useState(base.format("YYYY-MM-DD"));
   const [start, setStart] = useState(base.format("HH:mm"));
   const [end, setEnd] = useState(endBase.format("HH:mm"));
+  const [allDay, setAllDay] = useState(!!initial?.allDay);
   const [desc, setDesc] = useState(initial?.description || "");
   const [tagId, setTagId] = useState(initial?.tagId ?? initial?.tag?.id ?? tags[0]?.id ?? null);
   const [recurrence, setRecurrence] = useState(initial?.recurrence || null);
@@ -377,13 +467,15 @@ export function EventModal({ initial, date, endDate, onClose, onSave, onDelete }
   const isRecurring = !!initial?.recurrence;
   const [scopeRequest, setScopeRequest] = useState(null); // { type: 'save' | 'delete', payload? }
 
+  const isDirty = useDirty({ title, dt, start, end, allDay, desc, tagId, recurrence });
+
   const buildPayload = () => ({
     title: title.trim() || "Untitled event",
-    start: dayjs(`${dt}T${start}`).toISOString(),
-    end: dayjs(`${dt}T${end}`).toISOString(),
+    start: allDay ? dayjs(dt).startOf("day").toISOString() : dayjs(`${dt}T${start}`).toISOString(),
+    end: allDay ? dayjs(dt).endOf("day").toISOString() : dayjs(`${dt}T${end}`).toISOString(),
     description: desc,
     tagId,
-    allDay: false,
+    allDay,
     recurrence,
   });
 
@@ -400,22 +492,57 @@ export function EventModal({ initial, date, endDate, onClose, onSave, onDelete }
   };
 
   return (
-    <Backdrop onClose={onClose} testid="event-modal">
-      <form onSubmit={submit}>
+    <Backdrop onClose={onClose} testid="event-modal" isDirty={isDirty} formRef={formRef}>
+      <form ref={formRef} onSubmit={submit}>
         <PillLabel color={color}>Event</PillLabel>
         <CloseBtn onClose={onClose} />
         <div className="mt-6"><TitleInput value={title} onChange={setTitle} placeholder="Add title" /></div>
 
         <div className="mt-6">
           <Labeled label="When">
-            <DateTimePicker date={dt} time={start} onDateChange={setDt} onTimeChange={setStart} testidPrefix="event" />
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="date"
+                value={dt}
+                onChange={(e) => setDt(e.target.value)}
+                className={pillInputCls}
+                data-testid="event-date"
+              />
+              {!allDay && (
+                <>
+                  <input
+                    type="time"
+                    value={start}
+                    onChange={(e) => setStart(e.target.value)}
+                    className={pillInputCls}
+                    data-testid="event-start"
+                  />
+                  <span className="text-clay-400">–</span>
+                  <input
+                    type="time"
+                    value={end}
+                    onChange={(e) => setEnd(e.target.value)}
+                    className={pillInputCls}
+                    data-testid="event-end"
+                  />
+                </>
+              )}
+            </div>
           </Labeled>
-          <div className="mt-3">
-            <Labeled label="Ends at">
-              <input type="time" value={end} onChange={(e) => setEnd(e.target.value)} className={inputCls} data-testid="event-end" />
-            </Labeled>
+
+          <div className="flex items-center gap-4 mt-3 flex-wrap">
+            <label className="inline-flex items-center gap-2 text-sm text-clay-600 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={allDay}
+                onChange={(e) => setAllDay(e.target.checked)}
+                data-testid="event-allday"
+                className="w-4 h-4 rounded border-ivory-400 accent-[color:var(--accent)]"
+              />
+              All day
+            </label>
+            <RepeatRow recurrence={recurrence} onChange={setRecurrence} baseDate={dt} inline />
           </div>
-          <RepeatRow recurrence={recurrence} onChange={setRecurrence} baseDate={dt} />
         </div>
 
         <div className="mt-6">
@@ -445,6 +572,7 @@ export function EventModal({ initial, date, endDate, onClose, onSave, onDelete }
 // TASK MODAL
 export function TaskModal({ initial, date, onClose, onSave, onDelete }) {
   const base = initial?.due ? dayjs(initial.due) : date || dayjs();
+  const formRef = useRef(null);
   const [title, setTitle] = useState(initial?.title || "");
   const [dt, setDt] = useState(base.format("YYYY-MM-DD"));
   const [time, setTime] = useState(base.format("HH:mm"));
@@ -454,6 +582,8 @@ export function TaskModal({ initial, date, onClose, onSave, onDelete }) {
   const [links, setLinks] = useState(initial?.links || []);
   const isRecurring = !!initial?.recurrence;
   const [scopeRequest, setScopeRequest] = useState(null);
+
+  const isDirty = useDirty({ title, dt, time, priority, tagId, recurrence, links });
 
   const buildPayload = () => ({
     title: title.trim() || "Untitled task",
@@ -478,8 +608,8 @@ export function TaskModal({ initial, date, onClose, onSave, onDelete }) {
   };
 
   return (
-    <Backdrop onClose={onClose} testid="task-modal">
-      <form onSubmit={submit}>
+    <Backdrop onClose={onClose} testid="task-modal" isDirty={isDirty} formRef={formRef}>
+      <form ref={formRef} onSubmit={submit}>
         <PillLabel color="#617A4D">Task</PillLabel>
         <CloseBtn onClose={onClose} />
         <div className="mt-6"><TitleInput value={title} onChange={setTitle} placeholder="What needs doing?" /></div>
@@ -524,12 +654,15 @@ export function TaskModal({ initial, date, onClose, onSave, onDelete }) {
 // NOTE MODAL
 export function NoteModal({ initial, onClose, onSave, onDelete }) {
   const { tags } = useTagsCtx();
+  const formRef = useRef(null);
   const [title, setTitle] = useState(initial?.title || "");
   const [body, setBody] = useState(initial?.body || "");
   const [images, setImages] = useState(initial?.images || []);
   const [tagId, setTagId] = useState(initial?.tagId ?? initial?.tag?.id ?? tags[0]?.id ?? null);
   const [uploading, setUploading] = useState(false);
   const color = tags.find((t) => t.id === tagId)?.color || "#735E4F";
+
+  const isDirty = useDirty({ title, body, images, tagId });
 
   const handleFiles = async (fileList) => {
     const files = Array.from(fileList || []).filter((f) => f.type.startsWith("image/"));
@@ -549,8 +682,8 @@ export function NoteModal({ initial, onClose, onSave, onDelete }) {
   };
 
   return (
-    <Backdrop onClose={onClose} testid="note-modal" size="max-w-4xl">
-      <form onSubmit={submit} className="flex flex-col">
+    <Backdrop onClose={onClose} testid="note-modal" size="max-w-4xl" isDirty={isDirty} formRef={formRef}>
+      <form ref={formRef} onSubmit={submit} className="flex flex-col">
         <PillLabel color={color}>Note</PillLabel>
         <CloseBtn onClose={onClose} />
         <div className="mt-6"><TitleInput value={title} onChange={setTitle} placeholder="Note title" /></div>

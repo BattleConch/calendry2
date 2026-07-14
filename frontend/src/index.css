@@ -82,11 +82,71 @@ body {
   mix-blend-mode: multiply;
 }
 
-/* Focus visible ring - warm */
+/* Focus visible ring - follows the user's chosen accent color */
 :focus-visible {
-  outline: 2px solid #4a3f35;
+  outline: 2px solid var(--accent, #4a3f35);
   outline-offset: 2px;
   border-radius: 6px;
+}
+
+/* ─── Accent color ────────────────────────────────────────────────────── */
+/* The accent picker drives primary buttons / active-state fills. On the
+   light-family themes (warm, light, sage) it replaces the brand color
+   outright. Dark-family themes (dusk, dark, mono) already re-tint
+   --clay-700 itself for legibility against a dark background, so there the
+   accent is layered onto borders/rings only — leaving the tuned, contrast-
+   safe solid button fill untouched. */
+html:not([data-theme="dusk"]):not([data-theme="dark"]):not([data-theme="mono"]) .bg-clay-700 {
+  background-color: var(--accent) !important;
+}
+html:not([data-theme="dusk"]):not([data-theme="dark"]):not([data-theme="mono"]) .border-clay-700 {
+  border-color: var(--accent) !important;
+}
+html:not([data-theme="dusk"]):not([data-theme="dark"]):not([data-theme="mono"]) .hover\:bg-clay-800:hover {
+  background-color: color-mix(in srgb, var(--accent) 82%, black) !important;
+}
+html[data-theme="dusk"] .ring-clay-700,
+html[data-theme="dark"] .ring-clay-700,
+html[data-theme="mono"] .ring-clay-700 {
+  --tw-ring-color: var(--accent) !important;
+}
+
+/* Shake + red-flash feedback when clicking outside a modal with unsaved
+   changes (see ItemModals.jsx Backdrop). */
+@keyframes calendry-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(8px); }
+  60% { transform: translateX(-6px); }
+  80% { transform: translateX(6px); }
+}
+.animate-shake {
+  animation: calendry-shake 0.5s ease-in-out;
+}
+
+/* ─── Compact mode ────────────────────────────────────────────────────── */
+/* Tightens vertical rhythm across the top bar and the densest list/row
+   surfaces, so toggling it produces a clearly visible, if modest, change. */
+html[data-compact="true"] .app-topbar {
+  height: 3.25rem !important;
+}
+html[data-compact="true"] [data-testid="right-sidebar"] [data-testid^="task-row-"] {
+  padding-top: 0.375rem !important;
+  padding-bottom: 0.375rem !important;
+}
+html[data-compact="true"] [data-testid="right-sidebar"] [data-testid^="note-row-"] {
+  padding: 0.5rem 0.65rem !important;
+}
+html[data-compact="true"] [data-testid^="tasks-row-"] {
+  padding-top: 0.5rem !important;
+  padding-bottom: 0.5rem !important;
+}
+html[data-compact="true"] [data-testid^="note-card-"] {
+  padding: 0.85rem 1rem !important;
+}
+html[data-compact="true"] [data-testid="upcoming-list"] > li {
+  padding-top: 0.125rem !important;
+  padding-bottom: 0.125rem !important;
 }
 
 /* Native input reset for date/time in event modal */

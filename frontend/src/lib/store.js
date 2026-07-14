@@ -37,16 +37,26 @@ function makeId() {
 
 export function useCollection(userId, kind) {
   const [items, setItemsState] = useState(() => readCache(userId, kind));
+  // Flips true once the initial server fetch has settled (success or
+  // failure) for the current userId/kind. Callers that need to make a
+  // one-off decision based on "is this collection actually empty" (e.g.
+  // seeding default tags for a brand-new user) must wait for this — reading
+  // the cache alone races with the fetch below: right after signup the
+  // cache is empty, but so is the server, so a naive seed-then-persist can
+  // get clobbered by this fetch's response landing a moment later.
+  const [loaded, setLoaded] = useState(false);
   const loadedFor = useRef(null);
 
   useEffect(() => {
     if (!userId || !kind) {
       setItemsState([]);
+      setLoaded(false);
       return;
     }
     // Show the cached copy immediately, then refresh from the server (the
     // source of truth) as soon as it responds.
     setItemsState(readCache(userId, kind));
+    setLoaded(false);
     loadedFor.current = `${userId}:${kind}`;
     let cancelled = false;
     api
@@ -55,9 +65,11 @@ export function useCollection(userId, kind) {
         if (cancelled) return;
         setItemsState(data);
         writeCache(userId, kind, data);
+        setLoaded(true);
       })
       .catch(() => {
         // Offline / server unreachable: keep serving the cached copy.
+        if (!cancelled) setLoaded(true);
       });
     return () => {
       cancelled = true;
@@ -117,7 +129,7 @@ export function useCollection(userId, kind) {
     [save, kind],
   );
 
-  return { items, add, update, remove, setItems };
+  return { items, add, update, remove, setItems, loaded };
 }
 
 export const DEFAULT_TAGS = [

@@ -52,6 +52,18 @@ export default function CalendarApp() {
   }, [uid]);
   const updateSettings = (s) => { setSettings(s); saveSettings(uid, s); };
 
+  // Apply the saved theme/accent/density to the whole document as soon as
+  // settings load — not just while the Settings modal happens to be open.
+  // Previously these only got applied inside SettingsModal's own effect, so
+  // a saved non-default theme (e.g. Mono) sat invisible until the user
+  // opened Settings, at which point the page would suddenly "snap" to it —
+  // looking like opening Settings randomly changed the theme.
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", settings.theme || "warm");
+    document.documentElement.style.setProperty("--accent", settings.accent || "#4A3F35");
+    document.documentElement.setAttribute("data-compact", settings.compactMode ? "true" : "false");
+  }, [settings.theme, settings.accent, settings.compactMode]);
+
   // Google Calendar two-way sync: push local events Google hasn't seen yet
   // (no googleEventId), pull anything new from Google, merge both into the
   // local events store. See backend/server.py's /integrations endpoints.

@@ -29,10 +29,6 @@ export function saveSettings(uid, s) {
   localStorage.setItem(SETTINGS_KEY(uid), JSON.stringify(s));
 }
 
-function applyTheme(theme) {
-  document.documentElement.setAttribute("data-theme", theme || "warm");
-}
-
 const ACCENTS = ["#4A3F35", "#617A4D", "#A8734A", "#7A5E7A", "#547A82", "#A35C65"];
 
 const THEMES = [
@@ -47,13 +43,9 @@ const THEMES = [
 export default function SettingsModal({ settings, onChange, onClose, onSyncGoogleCalendar }) {
   const { user, logout } = useAuth();
 
-  useEffect(() => {
-    document.documentElement.style.setProperty("--accent", settings.accent);
-  }, [settings.accent]);
-
-  useEffect(() => {
-    applyTheme(settings.theme);
-  }, [settings.theme]);
+  // Theme/accent/compact-mode are applied at the app root (CalendarApp) as
+  // soon as settings load, so they're already live by the time this modal
+  // opens — this just forwards changes as the user makes them.
 
   const set = (patch) => onChange({ ...settings, ...patch });
 
