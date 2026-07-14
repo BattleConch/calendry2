@@ -586,7 +586,15 @@ function HourGrid({ days, events, tasks, onCreate, onEdit, onEditTask, onMoveEve
               const start    = dayjs(e.start);
               const end      = e.end ? dayjs(e.end) : start.add(1, "hour");
               const duration = end.diff(start, "minute");
-              const isDraggingThis = moveDrag && moveDrag.kind === "event" && moveDrag.id === e.id;
+              // Only treat this as an active drag once real pointer movement
+              // has crossed the threshold (wasDragRef flips true inside the
+              // window mousemove handler). If we applied the drag styling
+              // (pointerEvents:none, transform, etc.) as soon as mousedown
+              // fires, a plain click would lose its own hit-test at mouseup
+              // time — the click event fires on whatever element is
+              // underneath instead of the chip, so the detail popup never
+              // opens and it looks like every click "goes to drag mode".
+              const isDraggingThis = moveDrag && wasDragRef.current && moveDrag.kind === "event" && moveDrag.id === e.id;
               const top    = (start.hour() + start.minute() / 60) * HOUR_H;
               const height = Math.max(24, (duration / 60) * HOUR_H - 4);
               return (
@@ -632,7 +640,7 @@ function HourGrid({ days, events, tasks, onCreate, onEdit, onEditTask, onMoveEve
             {/* Tasks */}
             {dayTasks.map((tk) => {
               const start = dayjs(tk.due);
-              const isDraggingThis = moveDrag && moveDrag.kind === "task" && moveDrag.id === tk.id;
+              const isDraggingThis = moveDrag && wasDragRef.current && moveDrag.kind === "task" && moveDrag.id === tk.id;
               const top    = (start.hour() + start.minute() / 60) * HOUR_H;
               const height = 22;
               return (
