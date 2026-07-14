@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { motion } from "framer-motion";
 import { Plus } from "lucide-react";
-import { dayjs } from "@/lib/dates";
+import { smartDate } from "@/lib/dates";
 import { useTagsCtx } from "@/lib/tags";
 
 export default function NotesPage({ notes, onCreate, onEdit, onOpenDetail }) {
@@ -89,10 +89,22 @@ export default function NotesPage({ notes, onCreate, onEdit, onOpenDetail }) {
                   style={{ background: color }}
                 />
                 <div className="font-serif text-xl text-clay-700 mb-1">{n.title || "Untitled"}</div>
+                {Array.isArray(n.images) && n.images.length > 0 && (
+                  <div className="flex gap-1.5 mb-2 -mt-1">
+                    {n.images.slice(0, 3).map((src, i) => (
+                      <img key={i} src={src} alt="" className="w-12 h-12 object-cover rounded-lg border border-ivory-300" />
+                    ))}
+                    {n.images.length > 3 && (
+                      <div className="w-12 h-12 rounded-lg border border-ivory-300 bg-ivory-100 flex items-center justify-center text-[11px] text-clay-500">
+                        +{n.images.length - 3}
+                      </div>
+                    )}
+                  </div>
+                )}
                 {n.body && <div className="text-sm text-clay-500 line-clamp-4 whitespace-pre-line">{n.body}</div>}
                 <div className="flex items-center justify-between mt-4">
                   <div className="text-[11px] uppercase tracking-widest text-clay-400">
-                    {dayjs(n.createdAt).format("MMM D, YYYY")}
+                    {smartDate(n.createdAt, "MMM D, YYYY")}
                   </div>
                   {tag && (
                     <span

@@ -89,7 +89,13 @@ function EventChip({ e, onClick, style, compact, draggableDnd, onDragHandleDown 
         )}
         <span className="font-semibold">{e.title || "Untitled"}</span>
       </span>
-      {!compact && <span className="ml-1.5 opacity-85">{dayjs(e.start).format("h:mm A")}</span>}
+      {!compact && (
+        <span className="ml-1.5 opacity-85">
+          {dayjs(e.start).format("h:mm A")}
+          {" – "}
+          {dayjs(e.end || dayjs(e.start).add(1, "hour")).format("h:mm A")}
+        </span>
+      )}
     </motion.button>
   );
 }

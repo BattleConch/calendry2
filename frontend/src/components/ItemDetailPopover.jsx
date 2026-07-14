@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Pencil, Trash2, Clock, CheckCircle2 } from "lucide-react";
-import { dayjs } from "@/lib/dates";
+import { X, Pencil, Trash2, Clock, CheckCircle2, Link2 } from "lucide-react";
+import { dayjs, smartDateTime } from "@/lib/dates";
 import { useTagsCtx } from "@/lib/tags";
 
 function contrastText(hex) {
@@ -106,7 +106,7 @@ export default function ItemDetailPopover({ open, kind, item, anchorRect, onClos
             <div className="mt-3 text-sm text-clay-600 flex items-center gap-2">
               <Clock className="w-3.5 h-3.5 shrink-0" />
               <span>
-                {dayjs(item.start).format("dddd, MMM D · h:mm A")}
+                {smartDateTime(item.start, { dateFmt: "dddd, MMM D" })}
                 {" – "}
                 {dayjs(item.end || dayjs(item.start).add(1, "hour")).format("h:mm A")}
               </span>
@@ -118,21 +118,9 @@ export default function ItemDetailPopover({ open, kind, item, anchorRect, onClos
               {item.due && (
                 <div className="text-sm text-clay-600 flex items-center gap-2">
                   <Clock className="w-3.5 h-3.5 shrink-0" />
-                  Due {dayjs(item.due).format("ddd, MMM D · h:mm A")}
+                  Due {smartDateTime(item.due)}
                 </div>
               )}
-              <button
-                onClick={onToggleComplete}
-                data-testid="detail-toggle-complete"
-                className={`inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border transition-colors ${
-                  item.completed
-                    ? "border-olive-500 text-olive-600 bg-olive-500/10"
-                    : "border-ivory-300 text-clay-600 hover:border-olive-500 hover:text-olive-600"
-                }`}
-              >
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                {item.completed ? "Completed" : "Mark complete"}
-              </button>
               {item.priority && (
                 <span className="text-[10px] uppercase tracking-widest text-clay-500">{item.priority} priority</span>
               )}
@@ -145,10 +133,37 @@ export default function ItemDetailPopover({ open, kind, item, anchorRect, onClos
             </p>
           )}
 
+          {kind === "task" && Array.isArray(item.links) && item.links.length > 0 && (
+            <ul className="mt-3 space-y-1.5" data-testid="detail-task-links">
+              {item.links.map((link, i) => (
+                <li key={i}>
+                  <a
+                    href={link.url || link}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 text-sm text-clay-600 hover:text-clay-800 underline underline-offset-2 break-all"
+                  >
+                    <Link2 className="w-3.5 h-3.5 shrink-0" />
+                    {link.label || link.url || link}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+
           {kind === "note" && (
-            <p className="mt-4 text-base text-clay-700 whitespace-pre-wrap leading-relaxed max-h-80 overflow-y-auto pr-1">
-              {item.body || <span className="italic text-clay-400">No content yet.</span>}
-            </p>
+            <>
+              <p className="mt-4 text-base text-clay-700 whitespace-pre-wrap leading-relaxed max-h-80 overflow-y-auto pr-1">
+                {item.body || <span className="italic text-clay-400">No content yet.</span>}
+              </p>
+              {Array.isArray(item.images) && item.images.length > 0 && (
+                <div className="mt-3 grid grid-cols-3 gap-2" data-testid="detail-note-images">
+                  {item.images.map((src, i) => (
+                    <img key={i} src={src} alt="" className="w-full h-20 object-cover rounded-lg border border-ivory-300" />
+                  ))}
+                </div>
+              )}
+            </>
           )}
 
           <div className="mt-5 pt-4 border-t border-ivory-200 flex items-center justify-end gap-2">
@@ -160,6 +175,20 @@ export default function ItemDetailPopover({ open, kind, item, anchorRect, onClos
             >
               <Trash2 className="w-4 h-4" />
             </button>
+            {kind === "task" && (
+              <button
+                onClick={onToggleComplete}
+                data-testid="detail-toggle-complete"
+                className={`inline-flex items-center gap-1.5 text-xs px-3.5 py-2 rounded-full border transition-colors ${
+                  item.completed
+                    ? "border-olive-500 text-olive-600 bg-olive-500/10"
+                    : "border-ivory-300 text-clay-600 hover:border-olive-500 hover:text-olive-600"
+                }`}
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                {item.completed ? "Completed" : "Mark complete"}
+              </button>
+            )}
             <button
               onClick={onEdit}
               data-testid="detail-edit"

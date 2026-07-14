@@ -39,4 +39,27 @@ export function isToday(d) {
   return sameDay(d, dayjs());
 }
 
+// Returns "Today" / "Tomorrow" / "Yesterday" when `d` falls on one of those
+// days relative to now, otherwise null so callers can fall back to a normal
+// date format.
+export function relativeDayLabel(d) {
+  const target = dayjs(d).startOf("day");
+  const diff = target.diff(dayjs().startOf("day"), "day");
+  if (diff === 0) return "Today";
+  if (diff === 1) return "Tomorrow";
+  if (diff === -1) return "Yesterday";
+  return null;
+}
+
+// Date label that swaps in "Today"/"Tomorrow"/"Yesterday" where applicable,
+// otherwise formats with `fallbackFmt` (defaults to a weekday + month/day).
+export function smartDate(d, fallbackFmt = "ddd, MMM D") {
+  return relativeDayLabel(d) || dayjs(d).format(fallbackFmt);
+}
+
+// Combines smartDate with a time, e.g. "Today · 8:32 PM" or "Fri, Jul 17 · 8:32 PM".
+export function smartDateTime(d, { dateFmt = "ddd, MMM D", timeFmt = "h:mm A", sep = " · " } = {}) {
+  return `${smartDate(d, dateFmt)}${sep}${dayjs(d).format(timeFmt)}`;
+}
+
 export const HOURS = Array.from({ length: 24 }, (_, i) => i); // 0..23

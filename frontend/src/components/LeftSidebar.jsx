@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Plus, Calendar as CalIcon, CheckSquare, StickyNote } from "lucide-react";
-import { dayjs } from "@/lib/dates";
+import { dayjs, smartDateTime } from "@/lib/dates";
 import MiniMonth from "@/components/MiniMonth";
 import { useTagsCtx } from "@/lib/tags";
 
@@ -107,7 +107,8 @@ export default function LeftSidebar({ cursor, setCursor, openCreate, events, tas
                       {item.title}
                     </div>
                     <div className="text-xs text-clay-500">
-                      {date.format("MMM D · h:mm A")}
+                      {smartDateTime(date, { dateFmt: "MMM D" })}
+                      {!isTask && item.end && ` – ${dayjs(item.end).format("h:mm A")}`}
                     </div>
                   </div>
                 </li>

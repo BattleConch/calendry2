@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Plus, ArrowRight, LayoutGrid, Check, GripVertical, Eye, EyeOff, Maximize2, Minimize2 } from "lucide-react";
-import { dayjs, weekDays, isToday, sameDay } from "@/lib/dates";
+import { dayjs, weekDays, isToday, sameDay, smartDateTime } from "@/lib/dates";
 import { useAuth } from "@/lib/auth";
 import { useTagsCtx } from "@/lib/tags";
 
@@ -118,7 +118,7 @@ export default function HomePage({ events, tasks, notes, cursor, onCreate, onOpe
                   />
                   <div className="min-w-0 flex-1">
                     <div className="text-sm text-clay-700 truncate">{t.title}</div>
-                    {t.due && <div className="text-[11px] text-clay-500">{dayjs(t.due).format("ddd, MMM D · h:mm A")}</div>}
+                    {t.due && <div className="text-[11px] text-clay-500">{smartDateTime(t.due)}</div>}
                   </div>
                 </button>
               );
@@ -158,7 +158,11 @@ export default function HomePage({ events, tasks, notes, cursor, onCreate, onOpe
                 <span className="mt-1 w-1.5 h-1.5 rounded-full shrink-0" style={{ background: getColor(e) }} />
                 <div className="min-w-0 flex-1">
                   <div className="text-sm text-clay-700 group-hover:text-clay-800 truncate">{e.title}</div>
-                  <div className="text-[11px] text-clay-500">{dayjs(e.start).format("ddd, MMM D · h:mm A")}</div>
+                  <div className="text-[11px] text-clay-500">
+                    {smartDateTime(e.start)}
+                    {" – "}
+                    {dayjs(e.end || dayjs(e.start).add(1, "hour")).format("h:mm A")}
+                  </div>
                 </div>
               </button>
             ))}

@@ -1,12 +1,13 @@
 import React, { useState } from "react";
 import { motion } from "framer-motion";
-import { X, Trash2, Repeat } from "lucide-react";
+import { X, Trash2, Repeat, Link2, Image as ImageIcon } from "lucide-react";
 import { dayjs } from "@/lib/dates";
 import { useTagsCtx } from "@/lib/tags";
 import { summarizeRecurrence } from "@/lib/recurrence";
+import { fileToDataUrl } from "@/lib/images";
 import RecurrencePopup from "@/components/RecurrencePopup";
 
-function Backdrop({ onClose, children, testid }) {
+function Backdrop({ onClose, children, testid, size = "max-w-2xl" }) {
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -24,7 +25,7 @@ function Backdrop({ onClose, children, testid }) {
         exit={{ opacity: 0, scale: 0.96, y: 8 }}
         transition={{ type: "spring", stiffness: 300, damping: 26 }}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl bg-white rounded-[2rem] border border-ivory-300 shadow-[0_30px_80px_-30px_rgba(74,63,53,0.35)] p-8 md:p-10 relative"
+        className={`w-full ${size} bg-white rounded-[2rem] border border-ivory-300 shadow-[0_30px_80px_-30px_rgba(74,63,53,0.35)] p-8 md:p-10 relative max-h-[90vh] overflow-y-auto`}
       >
         {children}
       </motion.div>
@@ -179,6 +180,63 @@ function TagChip({ children, active, onClick, color }) {
     >
       {children}
     </button>
+  );
+}
+
+// Add/remove link URLs — used by the task modal to attach reference links.
+function LinksField({ links, setLinks }) {
+  const [draft, setDraft] = useState("");
+  const addLink = () => {
+    const url = draft.trim();
+    if (!url) return;
+    setLinks([...links, { url: /^https?:\/\//i.test(url) ? url : `https://${url}`, label: "" }]);
+    setDraft("");
+  };
+  return (
+    <div>
+      <div className="text-xs uppercase tracking-widest text-clay-500 mb-1.5">Links</div>
+      {links.length > 0 && (
+        <ul className="mb-2 space-y-1.5">
+          {links.map((link, i) => (
+            <li key={i} className="flex items-center gap-2 bg-ivory-100 border border-ivory-300 rounded-xl px-3 py-2">
+              <Link2 className="w-3.5 h-3.5 text-clay-500 shrink-0" />
+              <span className="flex-1 text-sm text-clay-700 truncate">{link.url || link}</span>
+              <button
+                type="button"
+                onClick={() => setLinks(links.filter((_, idx) => idx !== i))}
+                data-testid={`task-link-remove-${i}`}
+                className="text-clay-400 hover:text-[#A35C65] transition-colors"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex gap-2">
+        <input
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              addLink();
+            }
+          }}
+          placeholder="Paste a link…"
+          data-testid="task-link-input"
+          className={inputCls}
+        />
+        <button
+          type="button"
+          onClick={addLink}
+          data-testid="task-link-add"
+          className="px-4 rounded-xl border border-ivory-300 text-clay-600 hover:border-clay-500 hover:text-clay-700 transition-colors text-sm shrink-0"
+        >
+          Add
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -393,6 +451,7 @@ export function TaskModal({ initial, date, onClose, onSave, onDelete }) {
   const [priority, setPriority] = useState(initial?.priority || "medium");
   const [tagId, setTagId] = useState(initial?.tagId ?? initial?.tag?.id ?? null);
   const [recurrence, setRecurrence] = useState(initial?.recurrence || null);
+  const [links, setLinks] = useState(initial?.links || []);
   const isRecurring = !!initial?.recurrence;
   const [scopeRequest, setScopeRequest] = useState(null);
 
@@ -403,6 +462,7 @@ export function TaskModal({ initial, date, onClose, onSave, onDelete }) {
     tagId,
     completed: initial?.completed || false,
     recurrence,
+    links,
   });
 
   const submit = (e) => {
@@ -441,6 +501,8 @@ export function TaskModal({ initial, date, onClose, onSave, onDelete }) {
           </Labeled>
         </div>
 
+        <div className="mt-6"><LinksField links={links} setLinks={setLinks} /></div>
+
         <div className="mt-6"><TagRow tagId={tagId} setTagId={setTagId} /></div>
         <Actions onCancel={onClose} saveLabel="Save task" onDelete={onDelete ? handleDeleteClick : undefined} />
       </form>
@@ -464,25 +526,80 @@ export function NoteModal({ initial, onClose, onSave, onDelete }) {
   const { tags } = useTagsCtx();
   const [title, setTitle] = useState(initial?.title || "");
   const [body, setBody] = useState(initial?.body || "");
+  const [images, setImages] = useState(initial?.images || []);
   const [tagId, setTagId] = useState(initial?.tagId ?? initial?.tag?.id ?? tags[0]?.id ?? null);
+  const [uploading, setUploading] = useState(false);
   const color = tags.find((t) => t.id === tagId)?.color || "#735E4F";
+
+  const handleFiles = async (fileList) => {
+    const files = Array.from(fileList || []).filter((f) => f.type.startsWith("image/"));
+    if (files.length === 0) return;
+    setUploading(true);
+    try {
+      const dataUrls = await Promise.all(files.map((f) => fileToDataUrl(f)));
+      setImages((prev) => [...prev, ...dataUrls]);
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const submit = (e) => {
     e.preventDefault();
-    onSave({ title: title.trim() || "Untitled", body, tagId });
+    onSave({ title: title.trim() || "Untitled", body, images, tagId });
   };
 
   return (
-    <Backdrop onClose={onClose} testid="note-modal">
-      <form onSubmit={submit}>
+    <Backdrop onClose={onClose} testid="note-modal" size="max-w-4xl">
+      <form onSubmit={submit} className="flex flex-col">
         <PillLabel color={color}>Note</PillLabel>
         <CloseBtn onClose={onClose} />
         <div className="mt-6"><TitleInput value={title} onChange={setTitle} placeholder="Note title" /></div>
-        <div className="mt-6">
+        <div className="mt-6 flex-1">
           <Labeled label="Body">
-            <textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write a quick thought…" rows={8} className={inputCls + " text-base leading-relaxed"} data-testid="note-body" />
+            <textarea
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              placeholder="Write a quick thought…"
+              rows={16}
+              className={inputCls + " text-base leading-relaxed min-h-[40vh]"}
+              data-testid="note-body"
+            />
           </Labeled>
         </div>
+
+        <div className="mt-6">
+          <div className="text-xs uppercase tracking-widest text-clay-500 mb-1.5">Images</div>
+          {images.length > 0 && (
+            <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 mb-3">
+              {images.map((src, i) => (
+                <div key={i} className="relative group">
+                  <img src={src} alt="" className="w-full h-20 object-cover rounded-lg border border-ivory-300" />
+                  <button
+                    type="button"
+                    onClick={() => setImages(images.filter((_, idx) => idx !== i))}
+                    data-testid={`note-image-remove-${i}`}
+                    className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-clay-700 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          <label className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-dashed border-ivory-400 text-clay-500 hover:border-clay-500 hover:text-clay-700 transition-colors text-sm cursor-pointer">
+            <ImageIcon className="w-4 h-4" />
+            {uploading ? "Adding…" : "Add image"}
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              onChange={(e) => { handleFiles(e.target.files); e.target.value = ""; }}
+              data-testid="note-image-input"
+              className="hidden"
+            />
+          </label>
+        </div>
+
         <div className="mt-6"><TagRow tagId={tagId} setTagId={setTagId} /></div>
         <Actions onCancel={onClose} saveLabel="Save note" onDelete={onDelete} />
       </form>

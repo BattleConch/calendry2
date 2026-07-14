@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Plus, ChevronRight, Repeat } from "lucide-react";
-import { dayjs } from "@/lib/dates";
+import { dayjs, smartDateTime } from "@/lib/dates";
 import { useTagsCtx } from "@/lib/tags";
 import { summarizeRecurrence } from "@/lib/recurrence";
 
@@ -195,7 +195,7 @@ function TaskRow({ task, onToggle, onOpen }) {
         </div>
         {task.due && (
           <div className="text-[11px] text-clay-500 mt-0.5">
-            {dayjs(task.due).format("MMM D · h:mm A")}
+            {smartDateTime(task.due, { dateFmt: "MMM D" })}
           </div>
         )}
       </div>
