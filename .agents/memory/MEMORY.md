@@ -1,4 +1,4 @@
-- [Calendry dev setup](calendry-dev-setup.md) — same-origin proxy dev setup avoids CORS; events/tasks/notes/tags now persist via `/api/{kind}` CRUD, localStorage is just a cache.
+- [Calendry dev setup](calendry-dev-setup.md) — proxy dev setup, DB is Replit Postgres (JSONB items table, migrated off local Mongo), single-process prod deploy, `uv add` permission quirk workaround.
 - [Live-resolved tags & flexible item schema](calendry-tag-architecture.md) — tagId resolved live; backend item collections are schema-less so new fields (links, images) need no backend change.
 - [Calendry Google Calendar sync](calendry-google-calendar-sync.md) — connector token is one Google account per Repl, not per app user; gate sync endpoints to a single owner account.
 - [Calendry mobile app (Expo)](calendry-mobile-app.md) — lives in `mobile/`, own per-user Google/Apple sync (not the web connector), Expo dev workflow needs no `waitForPort`.
