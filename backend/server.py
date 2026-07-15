@@ -5,16 +5,19 @@ ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / ".env")
 
 import os
+import json
+import uuid
 import logging
 from datetime import datetime, timezone, timedelta
 from typing import Optional, Any
 
+import asyncpg
 import bcrypt
 import jwt
-from bson import ObjectId
 from fastapi import FastAPI, APIRouter, HTTPException, Request, Response, Depends
 from starlette.middleware.cors import CORSMiddleware
-from motor.motor_asyncio import AsyncIOMotorClient
+from starlette.staticfiles import StaticFiles
+from starlette.responses import FileResponse
 from pydantic import BaseModel, EmailStr, Field, ConfigDict
 
 import google_calendar as gcal
@@ -25,9 +28,12 @@ JWT_ALGORITHM = "HS256"
 ACCESS_TTL_MIN = 60 * 24 * 7  # 7 days for calmer UX
 FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:3000")
 
-mongo_url = os.environ["MONGO_URL"]
-client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ["DB_NAME"]]
+DATABASE_URL = os.environ["DATABASE_URL"]
+pool: asyncpg.Pool | None = None
+
+
+def new_id() -> str:
+    return uuid.uuid4().hex
 
 # The Google Calendar connector is authorized once per Repl (one Google
 # account), not per app user. Scoping calendar sync to a single designated
@@ -92,13 +98,19 @@ async def get_current_user(request: Request) -> dict:
         payload = jwt.decode(token, get_jwt_secret(), algorithms=[JWT_ALGORITHM])
         if payload.get("type") != "access":
             raise HTTPException(status_code=401, detail="Invalid token type")
-        user = await db.users.find_one({"_id": ObjectId(payload["sub"])})
-        if not user:
+        try:
+            user_uuid = uuid.UUID(payload["sub"])
+        except (ValueError, TypeError):
+            raise HTTPException(status_code=401, detail="Invalid token")
+        row = await pool.fetchrow(
+            "SELECT id, email, name FROM users WHERE id = $1", user_uuid
+        )
+        if not row:
             raise HTTPException(status_code=401, detail="User not found")
         return {
-            "id": str(user["_id"]),
-            "email": user["email"],
-            "name": user.get("name", user["email"].split("@")[0]),
+            "id": str(row["id"]),
+            "email": row["email"],
+            "name": row["name"] or row["email"].split("@")[0],
         }
     except jwt.ExpiredSignatureError:
         raise HTTPException(status_code=401, detail="Token expired")
@@ -164,18 +176,15 @@ def _kind_or_404(kind: str) -> str:
     return kind
 
 
-def _serialize_item(doc: dict) -> dict:
-    doc = dict(doc)
-    doc.pop("_id", None)
-    doc.pop("userId", None)
-    return doc
-
-
 @api.get("/{kind}")
 async def list_items(kind: str, user: dict = Depends(get_current_user)):
     _kind_or_404(kind)
-    cursor = db[kind].find({"userId": user["id"]})
-    return [_serialize_item(d) async for d in cursor]
+    rows = await pool.fetch(
+        "SELECT data FROM items WHERE user_id = $1 AND kind = $2",
+        uuid.UUID(user["id"]),
+        kind,
+    )
+    return [json.loads(r["data"]) for r in rows]
 
 
 @api.post("/{kind}")
@@ -183,14 +192,23 @@ async def create_item(kind: str, payload: ItemIn, user: dict = Depends(get_curre
     _kind_or_404(kind)
     doc = payload.model_dump(exclude_none=False)
     if not doc.get("id"):
-        doc["id"] = str(ObjectId())
-    doc["userId"] = user["id"]
+        doc["id"] = new_id()
     doc.setdefault("createdAt", datetime.now(timezone.utc).isoformat())
     doc["updatedAt"] = datetime.now(timezone.utc).isoformat()
-    await db[kind].update_one(
-        {"userId": user["id"], "id": doc["id"]}, {"$set": doc}, upsert=True
+    row = await pool.fetchrow(
+        """
+        INSERT INTO items (user_id, kind, id, data)
+        VALUES ($1, $2, $3, $4::jsonb)
+        ON CONFLICT (user_id, kind, id)
+        DO UPDATE SET data = EXCLUDED.data, updated_at = now()
+        RETURNING data
+        """,
+        uuid.UUID(user["id"]),
+        kind,
+        doc["id"],
+        json.dumps(doc),
     )
-    return _serialize_item(doc)
+    return json.loads(row["data"])
 
 
 @api.put("/{kind}/{item_id}")
@@ -200,19 +218,31 @@ async def update_item(kind: str, item_id: str, payload: dict[str, Any], user: di
     payload.pop("id", None)
     payload.pop("userId", None)
     payload["updatedAt"] = datetime.now(timezone.utc).isoformat()
-    result = await db[kind].update_one(
-        {"userId": user["id"], "id": item_id}, {"$set": payload}
+    row = await pool.fetchrow(
+        """
+        UPDATE items SET data = data || $1::jsonb, updated_at = now()
+        WHERE user_id = $2 AND kind = $3 AND id = $4
+        RETURNING data
+        """,
+        json.dumps(payload),
+        uuid.UUID(user["id"]),
+        kind,
+        item_id,
     )
-    if result.matched_count == 0:
+    if row is None:
         raise HTTPException(status_code=404, detail="Item not found")
-    doc = await db[kind].find_one({"userId": user["id"], "id": item_id})
-    return _serialize_item(doc)
+    return json.loads(row["data"])
 
 
 @api.delete("/{kind}/{item_id}")
 async def delete_item(kind: str, item_id: str, user: dict = Depends(get_current_user)):
     _kind_or_404(kind)
-    await db[kind].delete_one({"userId": user["id"], "id": item_id})
+    await pool.execute(
+        "DELETE FROM items WHERE user_id = $1 AND kind = $2 AND id = $3",
+        uuid.UUID(user["id"]),
+        kind,
+        item_id,
+    )
     return {"ok": True}
 
 
@@ -226,22 +256,34 @@ async def replace_collection(kind: str, payload: BulkItemsIn, user: dict = Depen
     for item in payload.items:
         doc = dict(item)
         if not doc.get("id"):
-            doc["id"] = str(ObjectId())
-        doc["userId"] = user["id"]
+            doc["id"] = new_id()
         doc.setdefault("createdAt", now)
         doc["updatedAt"] = now
         docs.append(doc)
-    await db[kind].delete_many({"userId": user["id"]})
-    if docs:
-        await db[kind].insert_many(docs)
-    return [_serialize_item(d) for d in docs]
+    user_uuid = uuid.UUID(user["id"])
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            await conn.execute(
+                "DELETE FROM items WHERE user_id = $1 AND kind = $2", user_uuid, kind
+            )
+            if docs:
+                await conn.executemany(
+                    "INSERT INTO items (user_id, kind, id, data) VALUES ($1, $2, $3, $4::jsonb)",
+                    [(user_uuid, kind, d["id"], json.dumps(d)) for d in docs],
+                )
+    return docs
 
 
 @api.get("/sync/status")
 async def sync_status(user: dict = Depends(get_current_user)):
-    counts = {}
-    for kind in ITEM_KINDS:
-        counts[kind] = await db[kind].count_documents({"userId": user["id"]})
+    user_uuid = uuid.UUID(user["id"])
+    rows = await pool.fetch(
+        "SELECT kind, count(*) AS n FROM items WHERE user_id = $1 GROUP BY kind",
+        user_uuid,
+    )
+    counts = {kind: 0 for kind in ITEM_KINDS}
+    for r in rows:
+        counts[r["kind"]] = r["n"]
     return counts
 
 
@@ -252,10 +294,13 @@ async def sync_import(payload: ImportIn, user: dict = Depends(get_current_user))
     # this user, so it can't be used to clobber real server data (e.g. if
     # called again accidentally, or from a stale browser tab).
     now = datetime.now(timezone.utc).isoformat()
+    user_uuid = uuid.UUID(user["id"])
     imported = {}
     for kind in ITEM_KINDS:
         items = getattr(payload, kind)
-        existing = await db[kind].count_documents({"userId": user["id"]})
+        existing = await pool.fetchval(
+            "SELECT count(*) FROM items WHERE user_id = $1 AND kind = $2", user_uuid, kind
+        )
         if existing > 0 or not items:
             imported[kind] = 0
             continue
@@ -263,13 +308,15 @@ async def sync_import(payload: ImportIn, user: dict = Depends(get_current_user))
         for item in items:
             doc = dict(item)
             if not doc.get("id"):
-                doc["id"] = str(ObjectId())
-            doc["userId"] = user["id"]
+                doc["id"] = new_id()
             doc.setdefault("createdAt", now)
             doc["updatedAt"] = now
             docs.append(doc)
         if docs:
-            await db[kind].insert_many(docs)
+            await pool.executemany(
+                "INSERT INTO items (user_id, kind, id, data) VALUES ($1, $2, $3, $4::jsonb)",
+                [(user_uuid, kind, d["id"], json.dumps(d)) for d in docs],
+            )
         imported[kind] = len(docs)
     return imported
 
@@ -283,35 +330,41 @@ async def root():
 @api.post("/auth/register")
 async def register(payload: RegisterIn, response: Response):
     email = payload.email.lower().strip()
-    existing = await db.users.find_one({"email": email})
+    existing = await pool.fetchrow("SELECT id FROM users WHERE email = $1", email)
     if existing is not None:
         raise HTTPException(status_code=400, detail="Email already registered")
-    doc = {
-        "email": email,
-        "password_hash": hash_password(payload.password),
-        "name": (payload.name or email.split("@")[0]).strip(),
-        "created_at": datetime.now(timezone.utc).isoformat(),
-    }
-    result = await db.users.insert_one(doc)
-    user_id = str(result.inserted_id)
+    name = (payload.name or email.split("@")[0]).strip()
+    row = await pool.fetchrow(
+        """
+        INSERT INTO users (email, password_hash, name)
+        VALUES ($1, $2, $3)
+        RETURNING id
+        """,
+        email,
+        hash_password(payload.password),
+        name,
+    )
+    user_id = str(row["id"])
     token = create_access_token(user_id, email)
     set_auth_cookie(response, token)
-    return {"id": user_id, "email": email, "name": doc["name"], "token": token}
+    return {"id": user_id, "email": email, "name": name, "token": token}
 
 
 @api.post("/auth/login")
 async def login(payload: LoginIn, response: Response):
     email = payload.email.lower().strip()
-    user = await db.users.find_one({"email": email})
+    user = await pool.fetchrow(
+        "SELECT id, email, name, password_hash FROM users WHERE email = $1", email
+    )
     if not user or not verify_password(payload.password, user["password_hash"]):
         raise HTTPException(status_code=401, detail="Invalid email or password")
-    user_id = str(user["_id"])
+    user_id = str(user["id"])
     token = create_access_token(user_id, email)
     set_auth_cookie(response, token)
     return {
         "id": user_id,
         "email": email,
-        "name": user.get("name", email.split("@")[0]),
+        "name": user["name"] or email.split("@")[0],
         "token": token,
     }
 
@@ -415,28 +468,51 @@ logger = logging.getLogger("calendry")
 
 @app.on_event("startup")
 async def on_startup():
-    await db.users.create_index("email", unique=True)
-    for kind in ITEM_KINDS:
-        await db[kind].create_index([("userId", 1), ("id", 1)], unique=True)
+    global pool
+    pool = await asyncpg.create_pool(DATABASE_URL, min_size=1, max_size=10)
+
     # Seed admin
     admin_email = os.environ.get("ADMIN_EMAIL", "admin@calendry.app").lower()
     admin_password = os.environ.get("ADMIN_PASSWORD", "admin123")
-    existing = await db.users.find_one({"email": admin_email})
+    existing = await pool.fetchrow(
+        "SELECT password_hash FROM users WHERE email = $1", admin_email
+    )
     if existing is None:
-        await db.users.insert_one({
-            "email": admin_email,
-            "password_hash": hash_password(admin_password),
-            "name": "Admin",
-            "created_at": datetime.now(timezone.utc).isoformat(),
-        })
+        await pool.execute(
+            "INSERT INTO users (email, password_hash, name) VALUES ($1, $2, $3)",
+            admin_email,
+            hash_password(admin_password),
+            "Admin",
+        )
         logger.info("Seeded admin user %s", admin_email)
     elif not verify_password(admin_password, existing["password_hash"]):
-        await db.users.update_one(
-            {"email": admin_email},
-            {"$set": {"password_hash": hash_password(admin_password)}},
+        await pool.execute(
+            "UPDATE users SET password_hash = $1 WHERE email = $2",
+            hash_password(admin_password),
+            admin_email,
         )
 
 
 @app.on_event("shutdown")
 async def on_shutdown():
-    client.close()
+    if pool is not None:
+        await pool.close()
+
+
+# ---- Serve the production frontend build (if present) ----
+# In development the CRA dev server (yarn start) serves the frontend on its
+# own port and proxies /api to this backend. In production there is a single
+# process: this backend also serves the built frontend so the whole app runs
+# on one port for the deployment's startup probe and routing.
+FRONTEND_BUILD_DIR = ROOT_DIR.parent / "frontend" / "build"
+if FRONTEND_BUILD_DIR.is_dir():
+    app.mount(
+        "/static", StaticFiles(directory=FRONTEND_BUILD_DIR / "static"), name="static"
+    )
+
+    @app.get("/{full_path:path}")
+    async def serve_frontend(full_path: str):
+        candidate = FRONTEND_BUILD_DIR / full_path
+        if full_path and candidate.is_file():
+            return FileResponse(candidate)
+        return FileResponse(FRONTEND_BUILD_DIR / "index.html")
