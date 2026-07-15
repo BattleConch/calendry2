@@ -27,20 +27,8 @@ Deployment target is `autoscale`. Build command runs `cd frontend && yarn build`
 
 **Root cause:** `.pythonlibs/bin/python3.12` (and `python`/`python3`) were symlinks straight to the nix store's wrapped python binary, and `.pythonlibs/pyvenv.cfg` was missing. Without a real venv marker, `uv`/Python couldn't recognize `.pythonlibs` as a venv and fell back to treating the nix store's (read-only, `dr-xr-xr-x`) site-packages as the install target.
 
-**Fix:** replace the symlinks with a real copy of the interpreter binary, and add a proper `pyvenv.cfg`:
-```bash
-cp /nix/store/<...>-python-wrapped-*/bin/.python-wrapped .pythonlibs/bin/python3.12
-chmod +x .pythonlibs/bin/python3.12
-ln -sf python3.12 .pythonlibs/bin/python3
-ln -sf python3.12 .pythonlibs/bin/python
-cat > .pythonlibs/pyvenv.cfg << 'EOF'
-home = /home/runner/workspace/.pythonlibs/bin
-include-system-site-packages = false
-version = 3.12.12
-EOF
-```
-After this, `sys.prefix` correctly resolves to `.pythonlibs` and `uv sync` installs there instead of erroring.
+**Patching the local dev `.pythonlibs` interpreter (copy the binary + write `pyvenv.cfg`) does fix `uv sync` in the interactive shell, but does NOT fix deployment** — the deployment build provisions its own fresh Python environment from the identical broken nix derivation, hitting the exact same `Permission denied` regardless of any local `.pythonlibs` patch. Confirmed by a deploy build failing on the identical error after the local-only fix.
 
-**Caveat — `uv sync` prunes anything not declared:** once `.pythonlibs` is a real venv, `uv sync` treats `pyproject.toml`/`uv.lock` as the full source of truth and **uninstalls every package not listed there** (it removed fastapi/uvicorn/etc. that had been installed by other means over time). Before running `uv sync` for the first time after this fix, list every package actually in use (check `backend/requirements.txt` or equivalent) and add all of them to `pyproject.toml`'s `dependencies` first, then `uv lock && uv sync`, so nothing already in use gets silently removed.
+**Actual fix that works for deployment: stop using `uv`/pip for Python runtime deps entirely; install them as Nix packages instead.** `installSystemDependencies({ packages: ["python312Packages.<name>"] })` adds packages under `pkgs.python312Packages.*` to `replit.nix`, which the Nix layer builds and exposes on `PYTHONPATH` automatically — no writable-site-packages step involved, so it works identically in dev and in the deployment build. Keep `pyproject.toml`'s `dependencies = []` (empty) so the deployment build's `uv sync` step has nothing to install and trivially no-ops instead of failing. Verify by importing with the raw nix-wrapped interpreter directly (not `.pythonlibs/bin/python`) to confirm it doesn't depend on any pip-installed package.
 
-**Side effect to watch for:** running `uv add`/`uv init` creates a stray root-level `main.py` (a `uv init` stub) — delete it, it's not part of the app. Do NOT delete `pyproject.toml`/`uv.lock` themselves; they are now the real manifest deployment installs from.
+**Side effect to watch for:** running `uv add`/`uv init` creates a stray root-level `main.py` (a `uv init` stub) — delete it, it's not part of the app.
