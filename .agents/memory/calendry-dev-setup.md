@@ -32,3 +32,11 @@ Deployment target is `autoscale`. Build command runs `cd frontend && yarn build`
 **Actual fix that works for deployment: stop using `uv`/pip for Python runtime deps entirely; install them as Nix packages instead.** `installSystemDependencies({ packages: ["python312Packages.<name>"] })` adds packages under `pkgs.python312Packages.*` to `replit.nix`, which the Nix layer builds and exposes on `PYTHONPATH` automatically — no writable-site-packages step involved, so it works identically in dev and in the deployment build. Keep `pyproject.toml`'s `dependencies = []` (empty) so the deployment build's `uv sync` step has nothing to install and trivially no-ops instead of failing. Verify by importing with the raw nix-wrapped interpreter directly (not `.pythonlibs/bin/python`) to confirm it doesn't depend on any pip-installed package.
 
 **Side effect to watch for:** running `uv add`/`uv init` creates a stray root-level `main.py` (a `uv init` stub) — delete it, it's not part of the app.
+
+## Autoscale deployments must bind to `$PORT`, not a hardcoded port
+
+**Symptom:** build succeeds (packages install, frontend builds, image pushes) but promote repeatedly fails at "Creating Autoscale service" with **zero runtime logs** — the container never becomes healthy, but nothing is ever printed, because it's not crashing, it's just listening on the wrong port so the health check (`GET /`) can never reach it.
+
+**Why:** Autoscale/Cloud Run assigns the actual listen port via the `PORT` env var at runtime and expects the app to bind to it — a hardcoded port (e.g. `5000`) works fine locally/in dev but silently fails the health check in production if it doesn't match what Cloud Run actually probes.
+
+**How to apply:** the deployment `run` command must read `$PORT` with a sane local fallback, e.g. `uvicorn server:app --host 0.0.0.0 --port ${PORT:-5000}` — never hardcode the port in the production run command.
