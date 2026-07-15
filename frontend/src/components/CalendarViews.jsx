@@ -269,8 +269,7 @@ export function MonthView({ cursor, events, tasks, onCreate, onEdit, onEditTask,
                         onMoveToDay?.(data.kind, data.id, d);
                       } catch {}
                     }}
-                    whileHover={{ backgroundColor: "rgba(242,239,235,0.5)" }}
-                    className={`border-l border-ivory-300 p-2 relative overflow-hidden cursor-pointer ${!inMonth ? "bg-ivory-100/50" : ""}`}
+                    className={`month-cell border-l border-ivory-300 p-2 relative overflow-hidden cursor-pointer ${!inMonth ? "bg-ivory-100/50" : ""}`}
                     data-testid={`month-cell-${d.format("YYYY-MM-DD")}`}
                   >
                     <div>

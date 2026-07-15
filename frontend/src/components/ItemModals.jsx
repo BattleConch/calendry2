@@ -259,7 +259,7 @@ function TagChip({ children, active, onClick, color }) {
         active && color
           ? { borderLeft: `4px solid ${color}`, borderTop: `1px solid ${color}55`, borderRight: `1px solid ${color}55`, borderBottom: `1px solid ${color}55`, color, background: color + "12" }
           : active
-          ? { borderColor: "var(--accent)" }
+          ? { borderColor: "var(--clay-700)" }
           : undefined
       }
     >
@@ -414,7 +414,7 @@ function RecurrenceScopeDialog({ verb, onChoose, onCancel }) {
   );
 }
 
-function Actions({ onCancel, onSave, saveLabel = "Save", onDelete }) {
+function Actions({ onCancel, onSave, saveLabel = "Save", onDelete, tagColor }) {
   return (
     <div className="flex items-center justify-end gap-3 mt-8">
       {onDelete && (
@@ -438,7 +438,13 @@ function Actions({ onCancel, onSave, saveLabel = "Save", onDelete }) {
       <button
         type="submit"
         data-testid="modal-save"
-        className="px-6 py-2.5 rounded-full bg-clay-700 text-ivory-100 hover:bg-clay-800 transition-colors font-medium"
+        // The selected tag's color drives the Save button so it reflects
+        // what the item is actually tagged as, instead of a fixed global
+        // color — falls back to the theme's brand tone when no tag color.
+        className={`px-6 py-2.5 rounded-full text-white font-medium transition-all ${
+          tagColor ? "hover:brightness-110" : "bg-clay-700 text-ivory-100 hover:bg-clay-800"
+        }`}
+        style={tagColor ? { backgroundColor: tagColor } : undefined}
       >
         {saveLabel}
       </button>
@@ -537,7 +543,7 @@ export function EventModal({ initial, date, endDate, onClose, onSave, onDelete }
                 checked={allDay}
                 onChange={(e) => setAllDay(e.target.checked)}
                 data-testid="event-allday"
-                className="w-4 h-4 rounded border-ivory-400 accent-[color:var(--accent)]"
+                className="w-4 h-4 rounded border-ivory-400 accent-[color:var(--clay-700)]"
               />
               All day
             </label>
@@ -552,7 +558,7 @@ export function EventModal({ initial, date, endDate, onClose, onSave, onDelete }
         </div>
 
         <div className="mt-6"><TagRow tagId={tagId} setTagId={setTagId} /></div>
-        <Actions onCancel={onClose} saveLabel="Save event" onDelete={onDelete ? handleDeleteClick : undefined} />
+        <Actions onCancel={onClose} saveLabel="Save event" onDelete={onDelete ? handleDeleteClick : undefined} tagColor={tags.find((t) => t.id === tagId)?.color || null} />
       </form>
       {scopeRequest && (
         <RecurrenceScopeDialog
@@ -582,6 +588,8 @@ export function TaskModal({ initial, date, onClose, onSave, onDelete }) {
   const [links, setLinks] = useState(initial?.links || []);
   const isRecurring = !!initial?.recurrence;
   const [scopeRequest, setScopeRequest] = useState(null);
+  const { tags } = useTagsCtx();
+  const color = tags.find((t) => t.id === tagId)?.color || null;
 
   const isDirty = useDirty({ title, dt, time, priority, tagId, recurrence, links });
 
@@ -634,7 +642,7 @@ export function TaskModal({ initial, date, onClose, onSave, onDelete }) {
         <div className="mt-6"><LinksField links={links} setLinks={setLinks} /></div>
 
         <div className="mt-6"><TagRow tagId={tagId} setTagId={setTagId} /></div>
-        <Actions onCancel={onClose} saveLabel="Save task" onDelete={onDelete ? handleDeleteClick : undefined} />
+        <Actions onCancel={onClose} saveLabel="Save task" onDelete={onDelete ? handleDeleteClick : undefined} tagColor={color} />
       </form>
       {scopeRequest && (
         <RecurrenceScopeDialog
@@ -734,7 +742,7 @@ export function NoteModal({ initial, onClose, onSave, onDelete }) {
         </div>
 
         <div className="mt-6"><TagRow tagId={tagId} setTagId={setTagId} /></div>
-        <Actions onCancel={onClose} saveLabel="Save note" onDelete={onDelete} />
+        <Actions onCancel={onClose} saveLabel="Save note" onDelete={onDelete} tagColor={tags.find((t) => t.id === tagId)?.color || null} />
       </form>
     </Backdrop>
   );

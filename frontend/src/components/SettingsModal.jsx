@@ -9,10 +9,8 @@ const SETTINGS_KEY = (uid) => `calendry.v1.${uid || "anon"}.settings`;
 export const defaultSettings = {
   defaultTab: "home",
   defaultView: "week",
-  accent: "#4A3F35",
   theme: "warm",       // 'warm' | 'light' | 'sage' | 'dusk' | 'dark' | 'mono'
   showWeekends: true,
-  compactMode: false,
   startWeekOn: "sun",  // 'sun' | 'mon'
   timeFormat: "12h",   // '12h' | '24h'
 };
@@ -28,8 +26,6 @@ export function loadSettings(uid) {
 export function saveSettings(uid, s) {
   localStorage.setItem(SETTINGS_KEY(uid), JSON.stringify(s));
 }
-
-const ACCENTS = ["#4A3F35", "#617A4D", "#A8734A", "#7A5E7A", "#547A82", "#A35C65"];
 
 const THEMES = [
   { id: "warm",  label: "Warm",  desc: "Ivory & clay",     Icon: Sun    },
@@ -122,20 +118,6 @@ export default function SettingsModal({ settings, onChange, onClose, onSyncGoogl
           />
         </Row>
 
-        <Row label="Accent color">
-          <div className="flex gap-2">
-            {ACCENTS.map((c) => (
-              <button
-                key={c}
-                onClick={() => set({ accent: c })}
-                data-testid={`setting-accent-${c}`}
-                className={`w-7 h-7 rounded-full transition-transform ${settings.accent === c ? "ring-2 ring-offset-2 ring-offset-white scale-110" : "hover:scale-110"}`}
-                style={{ background: c, boxShadow: settings.accent === c ? `0 0 0 2px ${c}` : "none" }}
-              />
-            ))}
-          </div>
-        </Row>
-
         <Row label="Start week on">
           <Segmented
             value={settings.startWeekOn}
@@ -152,10 +134,6 @@ export default function SettingsModal({ settings, onChange, onClose, onSyncGoogl
             onChange={(v) => set({ timeFormat: v })}
             testidPrefix="setting-time-format"
           />
-        </Row>
-
-        <Row label="Compact mode">
-          <Toggle value={settings.compactMode} onChange={(v) => set({ compactMode: v })} testid="setting-compact" />
         </Row>
 
         <div className="mt-6 pt-6 border-t border-ivory-300">
@@ -284,19 +262,3 @@ function Segmented({ value, options, onChange, testidPrefix }) {
   );
 }
 
-function Toggle({ value, onChange, testid }) {
-  return (
-    <button
-      onClick={() => onChange(!value)}
-      data-testid={testid}
-      className={`relative w-11 h-6 rounded-full transition-colors ${value ? "bg-clay-700" : "bg-ivory-300"}`}
-    >
-      <motion.span
-        layout
-        className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-sm"
-        animate={{ x: value ? 20 : 0 }}
-        transition={{ type: "spring", stiffness: 500, damping: 30 }}
-      />
-    </button>
-  );
-}

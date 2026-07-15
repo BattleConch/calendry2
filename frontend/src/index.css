@@ -82,33 +82,11 @@ body {
   mix-blend-mode: multiply;
 }
 
-/* Focus visible ring - follows the user's chosen accent color */
+/* Focus visible ring */
 :focus-visible {
-  outline: 2px solid var(--accent, #4a3f35);
+  outline: 2px solid var(--clay-700, #4a3f35);
   outline-offset: 2px;
   border-radius: 6px;
-}
-
-/* ─── Accent color ────────────────────────────────────────────────────── */
-/* The accent picker drives primary buttons / active-state fills. On the
-   light-family themes (warm, light, sage) it replaces the brand color
-   outright. Dark-family themes (dusk, dark, mono) already re-tint
-   --clay-700 itself for legibility against a dark background, so there the
-   accent is layered onto borders/rings only — leaving the tuned, contrast-
-   safe solid button fill untouched. */
-html:not([data-theme="dusk"]):not([data-theme="dark"]):not([data-theme="mono"]) .bg-clay-700 {
-  background-color: var(--accent) !important;
-}
-html:not([data-theme="dusk"]):not([data-theme="dark"]):not([data-theme="mono"]) .border-clay-700 {
-  border-color: var(--accent) !important;
-}
-html:not([data-theme="dusk"]):not([data-theme="dark"]):not([data-theme="mono"]) .hover\:bg-clay-800:hover {
-  background-color: color-mix(in srgb, var(--accent) 82%, black) !important;
-}
-html[data-theme="dusk"] .ring-clay-700,
-html[data-theme="dark"] .ring-clay-700,
-html[data-theme="mono"] .ring-clay-700 {
-  --tw-ring-color: var(--accent) !important;
 }
 
 /* Shake + red-flash feedback when clicking outside a modal with unsaved
@@ -122,31 +100,6 @@ html[data-theme="mono"] .ring-clay-700 {
 }
 .animate-shake {
   animation: calendry-shake 0.5s ease-in-out;
-}
-
-/* ─── Compact mode ────────────────────────────────────────────────────── */
-/* Tightens vertical rhythm across the top bar and the densest list/row
-   surfaces, so toggling it produces a clearly visible, if modest, change. */
-html[data-compact="true"] .app-topbar {
-  height: 3.25rem !important;
-}
-html[data-compact="true"] [data-testid="right-sidebar"] [data-testid^="task-row-"] {
-  padding-top: 0.375rem !important;
-  padding-bottom: 0.375rem !important;
-}
-html[data-compact="true"] [data-testid="right-sidebar"] [data-testid^="note-row-"] {
-  padding: 0.5rem 0.65rem !important;
-}
-html[data-compact="true"] [data-testid^="tasks-row-"] {
-  padding-top: 0.5rem !important;
-  padding-bottom: 0.5rem !important;
-}
-html[data-compact="true"] [data-testid^="note-card-"] {
-  padding: 0.85rem 1rem !important;
-}
-html[data-compact="true"] [data-testid="upcoming-list"] > li {
-  padding-top: 0.125rem !important;
-  padding-bottom: 0.125rem !important;
 }
 
 /* Native input reset for date/time in event modal */
@@ -328,6 +281,47 @@ html[data-theme="mono"] .bg-clay-700\/\[0\.09\] { background-color: rgba(255, 25
 html[data-theme="dusk"] .border-clay-700\/\[0\.18\],
 html[data-theme="dark"] .border-clay-700\/\[0\.18\],
 html[data-theme="mono"] .border-clay-700\/\[0\.18\] { border-color: rgba(255, 255, 255, 0.3) !important; }
+
+/* Month view's hover highlight used a fixed light cream color via a motion
+   whileHover prop, which read as a pale gray smudge on dark themes. It has
+   been swapped for this class, tinted with the same theme-aware --clay-700
+   var used elsewhere so it stays a subtle, legible highlight on every theme. */
+.month-cell:hover { background-color: color-mix(in srgb, var(--clay-700) 6%, transparent); }
+
+/* Hover/opacity variants of bg-ivory-* are separate Tailwind-generated
+   classes (e.g. .hover\:bg-ivory-200:hover) that the plain .bg-ivory-200
+   override above does NOT match, so calendar hour-slot hovers, home-page
+   task rows, sidebar rows, mini-calendar/topbar nav arrows, the Create
+   menu, and modal Cancel buttons were all fading to their light default
+   color on hover instead of the dark theme surface. Re-tint them per theme,
+   one step lighter than their resting surface so hover still reads as
+   visible feedback. */
+html[data-theme="dusk"] .hover\:bg-ivory-50:hover,
+html[data-theme="dusk"] .hover\:bg-ivory-100:hover,
+html[data-theme="dusk"] .hover\:bg-ivory-100\/60:hover { background-color: #2C1B29 !important; }
+html[data-theme="dusk"] .hover\:bg-ivory-200:hover,
+html[data-theme="dusk"] .hover\:bg-ivory-200\/60:hover { background-color: #3E2739 !important; }
+html[data-theme="dusk"] .bg-ivory-100\/50 { background-color: rgba(34, 20, 32, 0.6) !important; }
+html[data-theme="dusk"] .bg-ivory-100\/85 { background-color: rgba(34, 20, 32, 0.9) !important; }
+html[data-theme="dusk"] .hover\:bg-\[\#F5E4E6\]:hover { background-color: rgba(163, 92, 101, 0.22) !important; }
+
+html[data-theme="dark"] .hover\:bg-ivory-50:hover,
+html[data-theme="dark"] .hover\:bg-ivory-100:hover,
+html[data-theme="dark"] .hover\:bg-ivory-100\/60:hover { background-color: #171C26 !important; }
+html[data-theme="dark"] .hover\:bg-ivory-200:hover,
+html[data-theme="dark"] .hover\:bg-ivory-200\/60:hover { background-color: #262E3B !important; }
+html[data-theme="dark"] .bg-ivory-100\/50 { background-color: rgba(16, 20, 28, 0.6) !important; }
+html[data-theme="dark"] .bg-ivory-100\/85 { background-color: rgba(16, 20, 28, 0.9) !important; }
+html[data-theme="dark"] .hover\:bg-\[\#F5E4E6\]:hover { background-color: rgba(163, 92, 101, 0.22) !important; }
+
+html[data-theme="mono"] .hover\:bg-ivory-50:hover,
+html[data-theme="mono"] .hover\:bg-ivory-100:hover,
+html[data-theme="mono"] .hover\:bg-ivory-100\/60:hover { background-color: #1B1B1B !important; }
+html[data-theme="mono"] .hover\:bg-ivory-200:hover,
+html[data-theme="mono"] .hover\:bg-ivory-200\/60:hover { background-color: #2C2C2C !important; }
+html[data-theme="mono"] .bg-ivory-100\/50 { background-color: rgba(18, 18, 18, 0.6) !important; }
+html[data-theme="mono"] .bg-ivory-100\/85 { background-color: rgba(18, 18, 18, 0.9) !important; }
+html[data-theme="mono"] .hover\:bg-\[\#F5E4E6\]:hover { background-color: rgba(163, 92, 101, 0.22) !important; }
 
 /* Shared helper: muted input backgrounds on dark-family themes */
 html[data-theme="dark"] input,
