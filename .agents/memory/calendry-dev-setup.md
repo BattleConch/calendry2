@@ -21,10 +21,26 @@ Deployment target is `autoscale`. Build command runs `cd frontend && yarn build`
 
 **Why:** Autoscale/Cloud Run only runs one `run` command and health-checks `GET /`; running two separate dev-style servers isn't viable in production.
 
-## Environment quirk: `uv add` / `installLanguagePackages` can fail with a permission error on this repl
+## Environment defect (root-caused and fixed): `.pythonlibs/bin/python3.12` was a raw symlink into `/nix/store`, breaking `uv` for every package, locally and in deployment builds
 
-`uv add <pkg>` and the `installLanguagePackages` callback tried to install into the read-only `/nix/store` Python instead of the project's `.pythonlibs` venv (`Permission denied` creating a dir under `/nix/store/.../site-packages`), even though `UV_PROJECT_ENVIRONMENT=/home/runner/workspace/.pythonlibs` was set correctly.
+**Symptom:** `uv add <pkg>`, `installLanguagePackages`, and the deployment build's own "Installing packages" step (which runs `uv lock` + `uv sync` against `pyproject.toml`/`uv.lock`) all failed identically with `Permission denied` trying to create a dir under `/nix/store/.../site-packages` — even with `UV_PROJECT_ENVIRONMENT=/home/runner/workspace/.pythonlibs` set correctly, and even for a trivial unrelated package (confirmed it wasn't package-specific). Since the deployment build runs the *exact same broken `uv sync`*, any package declared only via the old `--target` workaround (present on disk in `.pythonlibs` but absent from `pyproject.toml`) never reaches the deployed container — production's Python env is rebuilt fresh from `pyproject.toml`/`uv.lock` at build time, not copied from the dev `.pythonlibs` contents. That produced a deploy that built and pushed successfully but crashed instantly on startup (`ModuleNotFoundError`) with zero captured runtime logs (crash-loop too fast to log).
 
-**Workaround that works:** `uv pip install --target .pythonlibs/lib/python3.12/site-packages <pkg>` (run via ShellExec from the workspace root) installs correctly into the existing `.pythonlibs` site-packages used by the running interpreter.
+**Root cause:** `.pythonlibs/bin/python3.12` (and `python`/`python3`) were symlinks straight to the nix store's wrapped python binary, and `.pythonlibs/pyvenv.cfg` was missing. Without a real venv marker, `uv`/Python couldn't recognize `.pythonlibs` as a venv and fell back to treating the nix store's (read-only, `dr-xr-xr-x`) site-packages as the install target.
 
-**Side effect to watch for:** running `uv add` at all creates a stray root-level `main.py` + `pyproject.toml` (a `uv init` stub for a project named `repl-nix-workspace`) even when the install itself fails. `main.py` is not part of the app — delete it. **Do NOT delete `pyproject.toml`/`uv.lock` even though the local `uv sync`/`uv add` install fails** — the deployment build's own package-install step reads dependencies from `pyproject.toml`/`uv.lock`, not from `.pythonlibs`'s actual on-disk contents or from `backend/requirements.txt`. If a package is only physically present in `.pythonlibs` (via the `--target` workaround) but absent from `pyproject.toml`'s `dependencies`, the deployed container won't have it and the app will crash on startup with zero runtime logs (crash-loops before health check, no stdout captured) even though local dev works fine. Fix: manually edit `dependencies = [...]` in `pyproject.toml` to include the package, then run `uv lock` (this succeeds and updates `uv.lock` even though `uv sync`/`uv add` cannot install locally) — that's enough for deployment to pick it up correctly.
+**Fix:** replace the symlinks with a real copy of the interpreter binary, and add a proper `pyvenv.cfg`:
+```bash
+cp /nix/store/<...>-python-wrapped-*/bin/.python-wrapped .pythonlibs/bin/python3.12
+chmod +x .pythonlibs/bin/python3.12
+ln -sf python3.12 .pythonlibs/bin/python3
+ln -sf python3.12 .pythonlibs/bin/python
+cat > .pythonlibs/pyvenv.cfg << 'EOF'
+home = /home/runner/workspace/.pythonlibs/bin
+include-system-site-packages = false
+version = 3.12.12
+EOF
+```
+After this, `sys.prefix` correctly resolves to `.pythonlibs` and `uv sync` installs there instead of erroring.
+
+**Caveat — `uv sync` prunes anything not declared:** once `.pythonlibs` is a real venv, `uv sync` treats `pyproject.toml`/`uv.lock` as the full source of truth and **uninstalls every package not listed there** (it removed fastapi/uvicorn/etc. that had been installed by other means over time). Before running `uv sync` for the first time after this fix, list every package actually in use (check `backend/requirements.txt` or equivalent) and add all of them to `pyproject.toml`'s `dependencies` first, then `uv lock && uv sync`, so nothing already in use gets silently removed.
+
+**Side effect to watch for:** running `uv add`/`uv init` creates a stray root-level `main.py` (a `uv init` stub) — delete it, it's not part of the app. Do NOT delete `pyproject.toml`/`uv.lock` themselves; they are now the real manifest deployment installs from.
