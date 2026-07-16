@@ -4,6 +4,7 @@
 // always had, so a slow or briefly-unreachable network doesn't blank the UI.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
+import { toast } from "sonner";
 
 const KEY = (userId, kind) => `calendry.v1.${userId || "anon"}.${kind}`;
 
@@ -92,8 +93,7 @@ export function useCollection(userId, kind) {
       const withId = { id: makeId(), createdAt: new Date().toISOString(), ...item };
       save((prev) => [withId, ...prev]);
       api.post(`/${kind}`, withId).catch(() => {
-        // The optimistic local copy stays; a later full refresh (e.g. next
-        // login, or a manual refetch) will reconcile once back online.
+        toast.error("Couldn't save — check your connection and try again.");
       });
       return withId;
     },
@@ -103,7 +103,9 @@ export function useCollection(userId, kind) {
   const update = useCallback(
     (id, patch) => {
       save((prev) => prev.map((x) => (x.id === id ? { ...x, ...patch } : x)));
-      api.put(`/${kind}/${id}`, patch).catch(() => {});
+      api.put(`/${kind}/${id}`, patch).catch(() => {
+        toast.error("Couldn't save — check your connection and try again.");
+      });
     },
     [save, kind],
   );
@@ -111,7 +113,9 @@ export function useCollection(userId, kind) {
   const remove = useCallback(
     (id) => {
       save((prev) => prev.filter((x) => x.id !== id));
-      api.delete(`/${kind}/${id}`).catch(() => {});
+      api.delete(`/${kind}/${id}`).catch(() => {
+        toast.error("Couldn't delete — check your connection and try again.");
+      });
     },
     [save, kind],
   );

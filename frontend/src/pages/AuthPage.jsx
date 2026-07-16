@@ -92,6 +92,8 @@ export default function AuthPage({ mode }) {
                 onChange={setName}
                 placeholder="Ada Lovelace"
                 testid="auth-name"
+                name="name"
+                autoComplete="name"
               />
             )}
             <Field
@@ -99,9 +101,11 @@ export default function AuthPage({ mode }) {
               type="email"
               value={email}
               onChange={setEmail}
-              placeholder="you@calendry.app"
+              placeholder="you@email.com"
               testid="auth-email"
               required
+              name="email"
+              autoComplete="email"
             />
             <Field
               label="Password"
@@ -111,6 +115,8 @@ export default function AuthPage({ mode }) {
               placeholder="••••••••"
               testid="auth-password"
               required
+              name="password"
+              autoComplete={isLogin ? "current-password" : "new-password"}
             />
           </div>
 
@@ -168,7 +174,7 @@ export default function AuthPage({ mode }) {
   );
 }
 
-function Field({ label, value, onChange, type = "text", placeholder, required, testid }) {
+function Field({ label, value, onChange, type = "text", placeholder, required, testid, name, autoComplete }) {
   return (
     <label className="block">
       <span className="block text-xs uppercase tracking-widest text-clay-500 mb-2">
@@ -176,6 +182,8 @@ function Field({ label, value, onChange, type = "text", placeholder, required, t
       </span>
       <input
         type={type}
+        name={name}
+        autoComplete={autoComplete}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
