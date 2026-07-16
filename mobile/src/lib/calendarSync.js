@@ -1,35 +1,21 @@
-// Per-user calendar sync, distinct from the web app's single-owner Google
-// Calendar connector (see backend/google_calendar.py): every mobile device
-// authorizes its *own* Google account via OAuth, or hands events to the
-// device's native EventKit calendar on iOS. "None" is a pure no-op, matching
-// today's app-only default. The chosen mode is stored server-side per user
-// (kind "settings") so it's remembered across reinstalls/devices.
-import * as AuthSession from "expo-auth-session";
-import * as WebBrowser from "expo-web-browser";
-import * as SecureStore from "expo-secure-store";
+// Per-user sync preference (none/google/apple), stored server-side (kind
+// "settings") so it's remembered across reinstalls/devices.
+//
+// Google Calendar sync deliberately reuses the SAME backend bridge the web
+// app uses (see backend/server.py: /integrations/google-calendar/*), which
+// talks to Google via Replit's managed Google Calendar connector — already
+// authorized for this Repl, no OAuth client id, secret, or Google Cloud
+// Console setup required. That connector is one Google account per Repl
+// (see backend for the owner gate), so only the designated owner account can
+// use Google sync; everyone else sees a clear explanation instead of a
+// dead-end OAuth prompt. Apple Calendar sync is unrelated to this and always
+// available on iOS: it hands events straight to the device's own EventKit
+// calendar, no account/connector involved.
 import * as Calendar from "expo-calendar";
 import { Platform } from "react-native";
 import { api } from "./api";
 
-WebBrowser.maybeCompleteAuthSession();
-
 export const SYNC_MODES = ["none", "google", "apple"];
-
-const GOOGLE_TOKEN_KEY = "calendry.google.accessToken";
-const GOOGLE_DISCOVERY = {
-  authorizationEndpoint: "https://accounts.google.com/o/oauth2/v2/auth",
-  tokenEndpoint: "https://oauth2.googleapis.com/token",
-  revocationEndpoint: "https://oauth2.googleapis.com/revoke",
-};
-
-// Calendry doesn't ship a bundled Google OAuth client (that requires the
-// project owner to register their own app in Google Cloud Console and supply
-// a client id per-platform). Rather than hardcode a nonexistent credential,
-// we read it from env/extra and fail with a clear, actionable message if
-// it's missing, instead of a confusing OAuth error deep-link.
-export function getGoogleClientId() {
-  return process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID || null;
-}
 
 export async function getSyncMode(userId) {
   try {
@@ -51,56 +37,44 @@ export async function setSyncMode(mode) {
   });
 }
 
-export function useGoogleAuthRequest() {
-  const clientId = getGoogleClientId();
-  const redirectUri = AuthSession.makeRedirectUri({ scheme: "calendry" });
-  return AuthSession.useAuthRequest(
-    {
-      clientId: clientId || "missing-client-id",
-      scopes: ["https://www.googleapis.com/auth/calendar.events", "openid", "email"],
-      redirectUri,
-      responseType: AuthSession.ResponseType.Token,
-    },
-    GOOGLE_DISCOVERY,
-  );
-}
-
-export async function saveGoogleToken(accessToken) {
-  await SecureStore.setItemAsync(GOOGLE_TOKEN_KEY, accessToken);
-}
-
-export async function getGoogleToken() {
-  return SecureStore.getItemAsync(GOOGLE_TOKEN_KEY);
-}
-
-export async function clearGoogleToken() {
-  await SecureStore.deleteItemAsync(GOOGLE_TOKEN_KEY);
-}
-
-// Pushes app events without a googleEventId to the user's own Google
-// Calendar using their personal OAuth token (never the shared web connector).
-export async function syncEventsToGoogle(events) {
-  const token = await getGoogleToken();
-  if (!token) throw new Error("Not connected to Google Calendar");
-  const pushed = [];
-  for (const ev of events) {
-    if (ev.googleEventId) continue;
-    const res = await fetch("https://www.googleapis.com/calendar/v3/calendars/primary/events", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        summary: ev.title || "Untitled",
-        description: ev.description || "",
-        start: { dateTime: ev.start },
-        end: { dateTime: ev.end },
-      }),
-    });
-    if (res.ok) {
-      const json = await res.json();
-      pushed.push({ localId: ev.id, googleEventId: json.id });
-    }
+// Reports whether *this* logged-in user can use Google Calendar sync
+// (they're the Repl's designated calendar owner account) and whether the
+// connector itself is authorized. No client id or token of our own needed —
+// Replit's connector already holds the credentials.
+export async function getGoogleSyncStatus() {
+  try {
+    const { data } = await api.get("/integrations/google-calendar/status");
+    return { owner: !!data.owner, connected: !!data.connected };
+  } catch {
+    return { owner: false, connected: false };
   }
-  return pushed;
+}
+
+// Pushes app events without a googleEventId to Google Calendar and pulls
+// back anything new on the Google side, via the backend bridge. Returns
+// { pushed, pulled, failed } for the caller to merge into local storage.
+export async function syncEventsToGoogle(events) {
+  try {
+    const { data } = await api.post("/integrations/google-calendar/sync", {
+      events: events.map((ev) => ({
+        id: ev.id,
+        title: ev.title || "Untitled",
+        start: ev.start,
+        end: ev.end,
+        description: ev.description || "",
+        googleEventId: ev.googleEventId || null,
+      })),
+    });
+    return data;
+  } catch (e) {
+    if (e.response?.status === 403) {
+      throw new Error("Google Calendar sync is only available to this project's designated Google account owner.");
+    }
+    if (e.response?.status === 409) {
+      throw new Error("Google Calendar isn't connected to this Repl yet. Ask the project owner to connect it under Integrations.");
+    }
+    throw new Error(e.response?.data?.detail || "Could not reach Google Calendar sync.");
+  }
 }
 
 export async function requestAppleCalendarAccess() {

@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import { View, Text, StyleSheet, Pressable, Alert, Platform } from "react-native";
-import Animated, { FadeIn } from "react-native-reanimated";
 import { colors, fonts } from "../lib/theme";
 import { useAuth } from "../lib/auth";
 import { useCollection } from "../lib/store";
@@ -8,18 +7,14 @@ import PrimaryButton from "../components/PrimaryButton";
 import {
   getSyncMode,
   setSyncMode as persistSyncMode,
-  useGoogleAuthRequest,
-  saveGoogleToken,
-  getGoogleToken,
-  clearGoogleToken,
+  getGoogleSyncStatus,
   syncEventsToGoogle,
   syncEventsToApple,
-  getGoogleClientId,
 } from "../lib/calendarSync";
 
 const OPTIONS = [
   { key: "none", label: "None", desc: "Keep events app-only (default)." },
-  { key: "google", label: "Google Calendar", desc: "Sync via your own Google account." },
+  { key: "google", label: "Google Calendar", desc: "Sync via this project's connected Google account." },
   { key: "apple", label: "Apple Calendar", desc: "Sync via this device's Calendar app.", iosOnly: true },
 ];
 
@@ -28,17 +23,12 @@ export default function SettingsScreen() {
   const events = useCollection(user?.id, "events");
   const [mode, setMode] = useState("none");
   const [busy, setBusy] = useState(false);
-  const [request, response, promptAsync] = useGoogleAuthRequest();
+  const [googleStatus, setGoogleStatus] = useState({ owner: false, connected: false });
 
   useEffect(() => {
     getSyncMode().then(setMode);
+    getGoogleSyncStatus().then(setGoogleStatus);
   }, []);
-
-  useEffect(() => {
-    if (response?.type === "success" && response.authentication?.accessToken) {
-      saveGoogleToken(response.authentication.accessToken).then(() => choose("google"));
-    }
-  }, [response]);
 
   const choose = async (key) => {
     if (key === "apple" && Platform.OS !== "ios") {
@@ -46,31 +36,34 @@ export default function SettingsScreen() {
       return;
     }
     if (key === "google") {
-      const existing = await getGoogleToken();
-      if (!existing) {
-        if (!getGoogleClientId()) {
-          Alert.alert(
-            "Google sync not configured",
-            "This build doesn't have a Google OAuth client id set (EXPO_PUBLIC_GOOGLE_CLIENT_ID). Ask the project owner to add one from Google Cloud Console before Google sync can be used.",
-          );
-          return;
-        }
-        promptAsync();
-        return; // finishes in the response effect above
+      if (!googleStatus.owner) {
+        Alert.alert(
+          "Not available for your account",
+          "Google Calendar sync is connected to this project's single Google account (via Replit's Google Calendar integration), not per user. Only the designated owner account can use it.",
+        );
+        return;
+      }
+      if (!googleStatus.connected) {
+        Alert.alert(
+          "Google Calendar not connected",
+          "The project owner needs to connect the Google Calendar integration for this Repl before sync can be used. No app changes are needed — this is a one-time authorization in the project's Integrations panel.",
+        );
+        return;
       }
     }
     setMode(key);
     await persistSyncMode(key);
-    if (key === "none") await clearGoogleToken();
   };
 
   const syncNow = async () => {
     setBusy(true);
     try {
       if (mode === "google") {
-        const pushed = await syncEventsToGoogle(events.items);
+        const { pushed, pulled, failed } = await syncEventsToGoogle(events.items);
         pushed.forEach((p) => events.update(p.localId, { googleEventId: p.googleEventId }));
-        Alert.alert("Synced", `${pushed.length} event(s) pushed to Google Calendar.`);
+        pulled.forEach((p) => events.add(p));
+        const failedNote = failed?.length ? ` (${failed.length} failed)` : "";
+        Alert.alert("Synced", `${pushed.length} pushed, ${pulled.length} pulled from Google Calendar.${failedNote}`);
       } else if (mode === "apple") {
         const pushed = await syncEventsToApple(events.items);
         pushed.forEach((p) => events.update(p.localId, { appleEventId: p.appleEventId }));
@@ -101,6 +94,9 @@ export default function SettingsScreen() {
             <View style={{ flex: 1 }}>
               <Text style={styles.optionLabel}>{opt.label}</Text>
               <Text style={styles.optionDesc}>{opt.desc}</Text>
+              {opt.key === "google" && !googleStatus.owner && (
+                <Text style={styles.optionHint}>Only available to this project's Google account owner.</Text>
+              )}
             </View>
           </Pressable>
         ))}
@@ -126,4 +122,5 @@ const styles = StyleSheet.create({
   radioActive: { borderColor: colors.olive, backgroundColor: colors.olive },
   optionLabel: { fontFamily: fonts.bodyMedium, fontSize: 15, color: colors.textPrimary },
   optionDesc: { fontFamily: fonts.body, fontSize: 12, color: colors.textSecondary, marginTop: 2 },
+  optionHint: { fontFamily: fonts.body, fontSize: 11, color: colors.dashed, marginTop: 2, fontStyle: "italic" },
 });

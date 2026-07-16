@@ -30,7 +30,7 @@ export default {
       adaptiveIcon: { backgroundColor: "#FAF8F5" },
     },
     web: {},
-    plugins: ["expo-secure-store", "expo-web-browser", "expo-font", "expo-splash-screen"],
+    plugins: ["expo-secure-store", "expo-font", "expo-splash-screen"],
     extra: {
       backendUrl,
     },
