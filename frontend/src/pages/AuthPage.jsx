@@ -7,8 +7,8 @@ import { toast } from "sonner";
 export default function AuthPage({ mode }) {
   const isLogin = mode === "login";
   const { login, register, error, setError } = useAuth();
-  const [email, setEmail] = useState(isLogin ? "admin@calendry.app" : "");
-  const [password, setPassword] = useState(isLogin ? "admin123" : "");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const nav = useNavigate();
