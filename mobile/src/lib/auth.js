@@ -52,6 +52,22 @@ export function AuthProvider({ children }) {
     }
   };
 
+  // Called by AuthScreen after expo-auth-session delivers a Google access token.
+  // Sends the token to the backend, which verifies it with Google's userinfo
+  // endpoint and either creates a new account or finds the existing one.
+  const loginWithGoogle = async (accessToken) => {
+    setError("");
+    try {
+      const { data } = await api.post("/auth/google", { access_token: accessToken });
+      if (data.token) await SecureStore.setItemAsync("calendry.token", data.token);
+      setUser({ id: data.id, email: data.email, name: data.name });
+      return true;
+    } catch (e) {
+      setError(formatApiError(e.response?.data?.detail) || e.message);
+      return false;
+    }
+  };
+
   const logout = async () => {
     try {
       await api.post("/auth/logout");
@@ -63,7 +79,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthCtx.Provider value={{ user, error, setError, login, register, logout, refresh }}>
+    <AuthCtx.Provider value={{ user, error, setError, login, register, loginWithGoogle, logout, refresh }}>
       {children}
     </AuthCtx.Provider>
   );

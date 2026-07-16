@@ -14,6 +14,7 @@ from typing import Optional, Any
 import asyncpg
 import bcrypt
 import jwt
+import requests as http_requests
 from fastapi import FastAPI, APIRouter, HTTPException, Request, Response, Depends
 from starlette.middleware.cors import CORSMiddleware
 from starlette.staticfiles import StaticFiles
@@ -375,6 +376,67 @@ async def logout(response: Response):
     return {"ok": True}
 
 
+class GoogleAuthIn(BaseModel):
+    access_token: str
+
+
+@api.post("/auth/google")
+async def google_auth(payload: GoogleAuthIn, response: Response):
+    """Sign-in / sign-up via Google OAuth access token (obtained on the client
+    via expo-auth-session).  We verify the token by hitting Google's userinfo
+    endpoint — no client secret needed for this flow.  On success we return the
+    same {id, email, name, token} shape as /auth/login so the mobile client can
+    treat both paths identically."""
+    r = http_requests.get(
+        "https://www.googleapis.com/oauth2/v3/userinfo",
+        headers={"Authorization": f"Bearer {payload.access_token}"},
+        timeout=10,
+    )
+    if r.status_code != 200:
+        raise HTTPException(status_code=401, detail="Invalid Google token")
+    info = r.json()
+    google_sub = info.get("sub", "").strip()
+    email = info.get("email", "").lower().strip()
+    name = (info.get("name") or email.split("@")[0]).strip()
+    if not email or not google_sub:
+        raise HTTPException(status_code=400, detail="Google account is missing an email address")
+
+    # 1) Find by stable google_sub (fastest path for returning users)
+    user = await pool.fetchrow(
+        "SELECT id, email, name FROM users WHERE google_sub = $1", google_sub
+    )
+    if user is None:
+        # 2) Find by email — could be an existing email/password account; link it
+        user = await pool.fetchrow(
+            "SELECT id, email, name FROM users WHERE email = $1", email
+        )
+        if user is not None:
+            await pool.execute(
+                "UPDATE users SET google_sub = $1 WHERE id = $2",
+                google_sub,
+                user["id"],
+            )
+        else:
+            # 3) New user — create without a password (Google-only account)
+            user = await pool.fetchrow(
+                """
+                INSERT INTO users (email, google_sub, name)
+                VALUES ($1, $2, $3)
+                RETURNING id, email, name
+                """,
+                email,
+                google_sub,
+                name,
+            )
+
+    user_id = str(user["id"])
+    user_email = user["email"]
+    user_name = user["name"] or user_email.split("@")[0]
+    token = create_access_token(user_id, user_email)
+    set_auth_cookie(response, token)
+    return {"id": user_id, "email": user_email, "name": user_name, "token": token}
+
+
 @api.get("/auth/me")
 async def me(user: dict = Depends(get_current_user)):
     return user
@@ -471,6 +533,17 @@ async def on_startup():
     global pool
     pool = await asyncpg.create_pool(DATABASE_URL, min_size=1, max_size=10)
 
+    # Schema migrations (idempotent)
+    # google_sub: stable Google user ID for Sign-in-with-Google; unique so two
+    # accounts can't claim the same Google identity.
+    await pool.execute(
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub TEXT UNIQUE"
+    )
+    # password_hash becomes nullable now that Google-only accounts exist.
+    await pool.execute(
+        "ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL"
+    )
+
     # Seed admin
     admin_email = os.environ.get("ADMIN_EMAIL", "admin@calendry.app").lower()
     admin_password = os.environ.get("ADMIN_PASSWORD", "admin123")
@@ -485,7 +558,7 @@ async def on_startup():
             "Admin",
         )
         logger.info("Seeded admin user %s", admin_email)
-    elif not verify_password(admin_password, existing["password_hash"]):
+    elif existing["password_hash"] and not verify_password(admin_password, existing["password_hash"]):
         await pool.execute(
             "UPDATE users SET password_hash = $1 WHERE email = $2",
             hash_password(admin_password),

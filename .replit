@@ -12,6 +12,7 @@ packages = ["postgresql"]
 FRONTEND_URL = "https://dd151e3b-0fb8-492e-9640-8386e7502208-00-2be83y0seqwut.picard.replit.dev"
 JWT_SECRET = "3998ec2aa01f3f55fad4fd904034b98b4404132b74f333235f17743fc630f4d7"
 REACT_APP_BACKEND_URL = ""
+EXPO_PUBLIC_GOOGLE_CLIENT_ID = "717646919038-ptbdrpblmthvnskqpsk55un1jo3sdcq2.apps.googleusercontent.com"
 
 [workflows]
 runButton = "Project"
