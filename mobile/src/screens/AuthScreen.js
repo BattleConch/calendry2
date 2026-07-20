@@ -5,6 +5,7 @@ import * as AuthSession from "expo-auth-session";
 import * as WebBrowser from "expo-web-browser";
 import Constants from "expo-constants";
 import { colors, fonts } from "../lib/theme";
+import { haptic } from "../lib/haptics";
 import { useAuth } from "../lib/auth";
 import PrimaryButton from "../components/PrimaryButton";
 
@@ -57,6 +58,7 @@ export default function AuthScreen() {
   }, [response]);
 
   const submit = async () => {
+    haptic.medium();
     setBusy(true);
     if (mode === "login") await login(email.trim(), password);
     else await register(email.trim(), password, name.trim());
@@ -68,6 +70,7 @@ export default function AuthScreen() {
       setError("Google sign-in is not configured for this app.");
       return;
     }
+    haptic.medium();
     setError("");
     promptAsync({ useProxy: true });
   };
@@ -120,7 +123,7 @@ export default function AuthScreen() {
 
         <PrimaryButton title={mode === "login" ? "Log in" : "Sign up"} onPress={submit} disabled={busy} style={{ marginTop: 8 }} />
 
-        <Pressable onPress={() => setMode(mode === "login" ? "register" : "login")} style={{ marginTop: 18 }}>
+        <Pressable onPress={() => { haptic.light(); setMode(mode === "login" ? "register" : "login"); }} style={{ marginTop: 18 }}>
           <Text style={styles.switchText}>
             {mode === "login" ? "New here? " : "Already have an account? "}
             <Text style={styles.switchLink}>{mode === "login" ? "Create an account" : "Log in"}</Text>

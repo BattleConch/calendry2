@@ -1,5 +1,6 @@
 {pkgs}: {
   deps = [
+    pkgs.yakut
     pkgs.python312Packages.email-validator
     pkgs.python312Packages.requests
     pkgs.python312Packages.python-dotenv

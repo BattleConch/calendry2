@@ -6,6 +6,7 @@ import { useAuth } from "../lib/auth";
 import { useCollection } from "../lib/store";
 import { useTagsCtx } from "../lib/tags";
 import { dayjs } from "../lib/dates";
+import { haptic } from "../lib/haptics";
 import TagFilterBar from "../components/TagFilterBar";
 import EmptyState from "../components/EmptyState";
 import TagChip from "../components/TagChip";
@@ -29,8 +30,14 @@ export default function NotesScreen() {
 
   const toggleTag = (id) => setSelectedTags((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
-  const openNew = () => { setModalItem(null); setTitle(""); setBody(""); setTagId(null); setModalOpen(true); };
-  const openEdit = (n) => { setModalItem(n); setTitle(n.title || ""); setBody(n.body || ""); setTagId(n.tagId || null); setModalOpen(true); };
+  const openNew = () => {
+    haptic.medium();
+    setModalItem(null); setTitle(""); setBody(""); setTagId(null); setModalOpen(true);
+  };
+  const openEdit = (n) => {
+    haptic.light();
+    setModalItem(n); setTitle(n.title || ""); setBody(n.body || ""); setTagId(n.tagId || null); setModalOpen(true);
+  };
 
   const save = () => {
     if (!title.trim()) return;
@@ -80,16 +87,25 @@ export default function NotesScreen() {
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16 }}>
                 <View style={{ flexDirection: "row", gap: 8 }}>
                   {tags.map((t) => (
-                    <TagChip key={t.id} tag={t} selected={tagId === t.id} onPress={() => setTagId(tagId === t.id ? null : t.id)} />
+                    <TagChip
+                      key={t.id}
+                      tag={t}
+                      selected={tagId === t.id}
+                      onPress={() => {
+                        haptic.selection();
+                        setTagId(tagId === t.id ? null : t.id);
+                      }}
+                    />
                   ))}
                 </View>
               </ScrollView>
-              <PrimaryButton title="Save" onPress={save} />
+              <PrimaryButton title="Save" onPress={save} hapticStyle="success" />
               {modalItem && (
                 <PrimaryButton
                   title="Delete"
                   variant="secondary"
                   onPress={() => { notes.remove(modalItem.id); setModalOpen(false); }}
+                  hapticStyle="warning"
                   style={{ marginTop: 10 }}
                 />
               )}

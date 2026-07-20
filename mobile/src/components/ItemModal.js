@@ -4,6 +4,7 @@ import Animated, { SlideInDown, SlideOutDown } from "react-native-reanimated";
 import { colors, fonts, radii } from "../lib/theme";
 import { dayjs } from "../lib/dates";
 import { useTagsCtx } from "../lib/tags";
+import { haptic } from "../lib/haptics";
 import TagChip from "./TagChip";
 import PrimaryButton from "./PrimaryButton";
 import { RECUR_UNITS_LABELS } from "../lib/constants";
@@ -51,6 +52,16 @@ export default function ItemModal({ visible, onClose, onSave, onDelete, kind, in
     onSave(payload);
   };
 
+  const handleRepeatsToggle = (val) => {
+    haptic.selection();
+    setRepeats(val);
+  };
+
+  const handleStepDate = (delta, unit) => {
+    haptic.light();
+    setDate((d) => d.add(delta, unit));
+  };
+
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.backdrop}>
@@ -78,7 +89,15 @@ export default function ItemModal({ visible, onClose, onSave, onDelete, kind, in
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16 }}>
               <View style={{ flexDirection: "row", gap: 8 }}>
                 {tags.map((t) => (
-                  <TagChip key={t.id} tag={t} selected={tagId === t.id} onPress={() => setTagId(tagId === t.id ? null : t.id)} />
+                  <TagChip
+                    key={t.id}
+                    tag={t}
+                    selected={tagId === t.id}
+                    onPress={() => {
+                      haptic.selection();
+                      setTagId(tagId === t.id ? null : t.id);
+                    }}
+                  />
                 ))}
               </View>
             </ScrollView>
@@ -90,7 +109,7 @@ export default function ItemModal({ visible, onClose, onSave, onDelete, kind, in
                 <Pressable
                   key={delta}
                   style={styles.stepBtn}
-                  onPress={() => setDate((d) => d.add(delta, "day"))}
+                  onPress={() => handleStepDate(delta, "day")}
                 >
                   <Text style={styles.stepText}>{delta > 0 ? "+1 day" : "-1 day"}</Text>
                 </Pressable>
@@ -99,7 +118,7 @@ export default function ItemModal({ visible, onClose, onSave, onDelete, kind, in
                 <Pressable
                   key={delta}
                   style={styles.stepBtn}
-                  onPress={() => setDate((d) => d.add(delta, "minute"))}
+                  onPress={() => handleStepDate(delta, "minute")}
                 >
                   <Text style={styles.stepText}>{delta > 0 ? "+30m" : "-30m"}</Text>
                 </Pressable>
@@ -108,21 +127,34 @@ export default function ItemModal({ visible, onClose, onSave, onDelete, kind, in
 
             <View style={styles.rowBetween}>
               <Text style={styles.label}>Repeats</Text>
-              <Switch value={repeats} onValueChange={setRepeats} trackColor={{ true: colors.olive }} />
+              <Switch value={repeats} onValueChange={handleRepeatsToggle} trackColor={{ true: colors.olive }} />
             </View>
             {repeats && (
               <View style={{ flexDirection: "row", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
                 {Object.keys(RECUR_UNITS_LABELS).map((u) => (
-                  <Pressable key={u} onPress={() => setUnit(u)} style={[styles.unitPill, unit === u && styles.unitPillActive]}>
+                  <Pressable
+                    key={u}
+                    onPress={() => {
+                      haptic.selection();
+                      setUnit(u);
+                    }}
+                    style={[styles.unitPill, unit === u && styles.unitPillActive]}
+                  >
                     <Text style={[styles.unitText, unit === u && styles.unitTextActive]}>{RECUR_UNITS_LABELS[u]}</Text>
                   </Pressable>
                 ))}
               </View>
             )}
 
-            <PrimaryButton title="Save" onPress={save} style={{ marginTop: 8 }} />
+            <PrimaryButton title="Save" onPress={save} hapticStyle="success" style={{ marginTop: 8 }} />
             {initial && (
-              <PrimaryButton title="Delete" variant="secondary" onPress={() => onDelete(initial.id)} style={{ marginTop: 10 }} />
+              <PrimaryButton
+                title="Delete"
+                variant="secondary"
+                onPress={() => onDelete(initial.id)}
+                hapticStyle="warning"
+                style={{ marginTop: 10 }}
+              />
             )}
             <PrimaryButton title="Cancel" variant="secondary" onPress={onClose} style={{ marginTop: 10, marginBottom: 24 }} />
           </ScrollView>

@@ -7,6 +7,7 @@ import { useCollection } from "../lib/store";
 import { useTagsCtx } from "../lib/tags";
 import { expandCollection, applyOccurrencePatch, applyOccurrenceDelete } from "../lib/recurrence";
 import { dayjs } from "../lib/dates";
+import { haptic } from "../lib/haptics";
 import TagFilterBar from "../components/TagFilterBar";
 import TagChip from "../components/TagChip";
 import EmptyState from "../components/EmptyState";
@@ -47,7 +48,10 @@ export default function CalendarScreen() {
 
   const eventsForDay = (day) => filteredOcc.filter((e) => dayjs(e.start).isSame(day, "day")).sort((a, b) => dayjs(a.start) - dayjs(b.start));
 
-  const shiftCursor = (dir) => setCursor((c) => c.add(dir, view === "Day" ? "day" : view === "Week" ? "week" : "month"));
+  const shiftCursor = (dir) => {
+    haptic.selection();
+    setCursor((c) => c.add(dir, view === "Day" ? "day" : view === "Week" ? "week" : "month"));
+  };
 
   return (
     <View style={styles.screen}>
@@ -55,14 +59,21 @@ export default function CalendarScreen() {
         <Text style={styles.heading}>{cursor.format(view === "Month" ? "MMMM YYYY" : "MMM D, YYYY")}</Text>
         <View style={{ flexDirection: "row", gap: 6 }}>
           <Pressable onPress={() => shiftCursor(-1)} style={styles.navBtn}><Text style={styles.navText}>‹</Text></Pressable>
-          <Pressable onPress={() => setCursor(dayjs())} style={styles.navBtn}><Text style={styles.navText}>•</Text></Pressable>
+          <Pressable onPress={() => { haptic.light(); setCursor(dayjs()); }} style={styles.navBtn}><Text style={styles.navText}>•</Text></Pressable>
           <Pressable onPress={() => shiftCursor(1)} style={styles.navBtn}><Text style={styles.navText}>›</Text></Pressable>
         </View>
       </View>
 
       <View style={styles.segment}>
         {VIEWS.map((v) => (
-          <Pressable key={v} onPress={() => setView(v)} style={[styles.segmentItem, view === v && styles.segmentActive]}>
+          <Pressable
+            key={v}
+            onPress={() => {
+              haptic.selection();
+              setView(v);
+            }}
+            style={[styles.segmentItem, view === v && styles.segmentActive]}
+          >
             <Text style={[styles.segmentText, view === v && styles.segmentTextActive]}>{v}</Text>
           </Pressable>
         ))}
@@ -86,7 +97,14 @@ export default function CalendarScreen() {
               ) : (
                 eventsForDay(day).map((ev) => (
                   <Animated.View key={ev.id} entering={FadeIn} layout={Layout.springify()}>
-                    <Pressable style={styles.eventChip} onPress={() => { setModalItem(ev); setModalOpen(true); }}>
+                    <Pressable
+                      style={styles.eventChip}
+                      onPress={() => {
+                        haptic.light();
+                        setModalItem(ev);
+                        setModalOpen(true);
+                      }}
+                    >
                       <View style={[styles.eventDot, { backgroundColor: getTag(ev)?.color || colors.brown }]} />
                       <View style={{ flex: 1 }}>
                         <Text style={styles.eventTitle}>
@@ -103,7 +121,14 @@ export default function CalendarScreen() {
         />
       )}
 
-      <Pressable style={styles.fab} onPress={() => { setModalItem(null); setModalOpen(true); }}>
+      <Pressable
+        style={styles.fab}
+        onPress={() => {
+          haptic.medium();
+          setModalItem(null);
+          setModalOpen(true);
+        }}
+      >
         <Text style={styles.fabText}>+</Text>
       </Pressable>
 
@@ -143,7 +168,14 @@ function MonthGrid({ days, cursor, eventsForDay, getTag, onDayPress }) {
               const inMonth = day.isSame(cursor, "month");
               const dayEvents = eventsForDay(day);
               return (
-                <Pressable key={day.format("YYYY-MM-DD")} style={styles.dayCell} onPress={() => onDayPress(day)}>
+                <Pressable
+                  key={day.format("YYYY-MM-DD")}
+                  style={styles.dayCell}
+                  onPress={() => {
+                    haptic.selection();
+                    onDayPress(day);
+                  }}
+                >
                   <View style={[styles.dayNumWrap, day.isSame(dayjs(), "day") && styles.dayNumWrapToday]}>
                     <Text style={[styles.dayNum, !inMonth && styles.dayNumMuted, day.isSame(dayjs(), "day") && styles.dayNumToday]}>
                       {day.date()}

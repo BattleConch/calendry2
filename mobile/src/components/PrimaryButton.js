@@ -2,11 +2,20 @@ import React from "react";
 import { Pressable, Text, StyleSheet } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 import { colors, fonts, radii } from "../lib/theme";
+import { haptic } from "../lib/haptics";
 
-export default function PrimaryButton({ title, onPress, variant = "primary", style, disabled }) {
+// hapticStyle: "medium" (primary default) | "light" (secondary default) | "warning" (destructive)
+export default function PrimaryButton({ title, onPress, variant = "primary", style, disabled, hapticStyle }) {
   const scale = useSharedValue(1);
   const animStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   const isPrimary = variant === "primary";
+
+  const resolvedHaptic = hapticStyle ?? (isPrimary ? "medium" : "light");
+
+  const handlePress = () => {
+    haptic[resolvedHaptic]?.();
+    onPress?.();
+  };
 
   return (
     <Animated.View style={[animStyle, style]}>
@@ -14,7 +23,7 @@ export default function PrimaryButton({ title, onPress, variant = "primary", sty
         disabled={disabled}
         onPressIn={() => (scale.value = withSpring(0.96, { damping: 14 }))}
         onPressOut={() => (scale.value = withSpring(1, { damping: 10 }))}
-        onPress={onPress}
+        onPress={handlePress}
         style={[
           styles.base,
           isPrimary ? styles.primary : styles.secondary,

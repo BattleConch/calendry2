@@ -7,6 +7,7 @@ import { useCollection } from "../lib/store";
 import { useTagsCtx } from "../lib/tags";
 import { expandCollection, summarizeRecurrence, applyOccurrencePatch, applyOccurrenceDelete } from "../lib/recurrence";
 import { dayjs } from "../lib/dates";
+import { haptic } from "../lib/haptics";
 import TagFilterBar from "../components/TagFilterBar";
 import EmptyState from "../components/EmptyState";
 import ItemModal from "../components/ItemModal";
@@ -28,7 +29,11 @@ export default function TasksScreen() {
 
   const toggleTag = (id) => setSelectedTags((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
-  const toggleDone = (item) => applyOccurrencePatch(tasks, item.id, { done: !item.done }, "this");
+  const toggleDone = (item) => {
+    // Completing feels like a win; unchecking is a lighter touch
+    item.done ? haptic.light() : haptic.success();
+    applyOccurrencePatch(tasks, item.id, { done: !item.done }, "this");
+  };
 
   return (
     <View style={styles.screen}>
@@ -41,8 +46,18 @@ export default function TasksScreen() {
         ListEmptyComponent={<EmptyState label="No tasks yet — tap + to add one." />}
         renderItem={({ item }) => (
           <Animated.View entering={FadeIn} layout={Layout.springify()} style={styles.row}>
-            <Pressable onPress={() => toggleDone(item)} style={[styles.checkbox, item.done && styles.checkboxDone]} />
-            <Pressable style={{ flex: 1 }} onPress={() => { setModalItem(item); setModalOpen(true); }}>
+            <Pressable
+              onPress={() => toggleDone(item)}
+              style={[styles.checkbox, item.done && styles.checkboxDone]}
+            />
+            <Pressable
+              style={{ flex: 1 }}
+              onPress={() => {
+                haptic.light();
+                setModalItem(item);
+                setModalOpen(true);
+              }}
+            >
               <Text style={[styles.title, item.done && styles.titleDone]}>{item.title}</Text>
               <Text style={styles.meta}>
                 {dayjs(item.due).format("ddd, MMM D · h:mm A")}
@@ -53,7 +68,14 @@ export default function TasksScreen() {
           </Animated.View>
         )}
       />
-      <Pressable style={styles.fab} onPress={() => { setModalItem(null); setModalOpen(true); }}>
+      <Pressable
+        style={styles.fab}
+        onPress={() => {
+          haptic.medium();
+          setModalItem(null);
+          setModalOpen(true);
+        }}
+      >
         <Text style={styles.fabText}>+</Text>
       </Pressable>
       <ItemModal

@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, Pressable, Alert, Platform } from "react-native
 import { colors, fonts } from "../lib/theme";
 import { useAuth } from "../lib/auth";
 import { useCollection } from "../lib/store";
+import { haptic } from "../lib/haptics";
 import PrimaryButton from "../components/PrimaryButton";
 import {
   getSyncMode,
@@ -51,6 +52,7 @@ export default function SettingsScreen() {
         return;
       }
     }
+    haptic.selection();
     setMode(key);
     await persistSyncMode(key);
   };
@@ -63,15 +65,18 @@ export default function SettingsScreen() {
         pushed.forEach((p) => events.update(p.localId, { googleEventId: p.googleEventId }));
         pulled.forEach((p) => events.add(p));
         const failedNote = failed?.length ? ` (${failed.length} failed)` : "";
+        haptic.success();
         Alert.alert("Synced", `${pushed.length} pushed, ${pulled.length} pulled from Google Calendar.${failedNote}`);
       } else if (mode === "apple") {
         const pushed = await syncEventsToApple(events.items);
         pushed.forEach((p) => events.update(p.localId, { appleEventId: p.appleEventId }));
+        haptic.success();
         Alert.alert("Synced", `${pushed.length} event(s) pushed to Apple Calendar.`);
       } else {
         Alert.alert("Nothing to sync", "Calendar sync is off.");
       }
     } catch (e) {
+      haptic.warning();
       Alert.alert("Sync failed", e.message);
     }
     setBusy(false);
@@ -106,7 +111,7 @@ export default function SettingsScreen() {
         <PrimaryButton title={busy ? "Syncing..." : "Sync now"} onPress={syncNow} disabled={busy} style={{ marginHorizontal: 16, marginTop: 8 }} />
       )}
 
-      <PrimaryButton title="Log out" variant="secondary" onPress={logout} style={{ marginHorizontal: 16, marginTop: 24 }} />
+      <PrimaryButton title="Log out" variant="secondary" onPress={logout} hapticStyle="warning" style={{ marginHorizontal: 16, marginTop: 24 }} />
     </View>
   );
 }
