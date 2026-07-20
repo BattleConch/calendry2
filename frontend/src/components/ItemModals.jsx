@@ -467,7 +467,7 @@ export function EventModal({ initial, date, endDate, onClose, onSave, onDelete }
   const [end, setEnd] = useState(endBase.format("HH:mm"));
   const [allDay, setAllDay] = useState(!!initial?.allDay);
   const [desc, setDesc] = useState(initial?.description || "");
-  const [tagId, setTagId] = useState(initial?.tagId ?? initial?.tag?.id ?? tags[0]?.id ?? null);
+  const [tagId, setTagId] = useState(initial?.tagId ?? initial?.tag?.id ?? null);
   const [recurrence, setRecurrence] = useState(initial?.recurrence || null);
   const color = tags.find((t) => t.id === tagId)?.color || "#735E4F";
   const isRecurring = !!initial?.recurrence;
@@ -666,7 +666,7 @@ export function NoteModal({ initial, onClose, onSave, onDelete }) {
   const [title, setTitle] = useState(initial?.title || "");
   const [body, setBody] = useState(initial?.body || "");
   const [images, setImages] = useState(initial?.images || []);
-  const [tagId, setTagId] = useState(initial?.tagId ?? initial?.tag?.id ?? tags[0]?.id ?? null);
+  const [tagId, setTagId] = useState(initial?.tagId ?? initial?.tag?.id ?? null);
   const [uploading, setUploading] = useState(false);
   const color = tags.find((t) => t.id === tagId)?.color || "#735E4F";
 

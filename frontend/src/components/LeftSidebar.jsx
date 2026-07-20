@@ -7,6 +7,7 @@ import { useTagsCtx } from "@/lib/tags";
 
 export default function LeftSidebar({ cursor, setCursor, openCreate, events, tasks = [], view, onOpenDetail }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const close = () => setMenuOpen(false);
   const { getColor } = useTagsCtx();
 
   const now = dayjs();
@@ -42,13 +43,16 @@ export default function LeftSidebar({ cursor, setCursor, openCreate, events, tas
 
         <AnimatePresence>
           {menuOpen && (
-            <motion.div
-              initial={{ opacity: 0, y: -6, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -6, scale: 0.98 }}
-              transition={{ duration: 0.2 }}
-              className="absolute left-0 right-0 mt-2 bg-white border border-ivory-300 rounded-2xl p-2 shadow-lg z-20"
-            >
+            <>
+              {/* Invisible full-screen backdrop — clicks outside the menu close it */}
+              <div className="fixed inset-0 z-10" onClick={close} aria-hidden />
+              <motion.div
+                initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                transition={{ duration: 0.2 }}
+                className="absolute left-0 right-0 mt-2 bg-white border border-ivory-300 rounded-2xl p-2 shadow-lg z-20"
+              >
               {[
                 { k: "event", label: "Event",  Icon: CalIcon,     color: "text-clay-600" },
                 { k: "task",  label: "Task",   Icon: CheckSquare, color: "text-olive-500" },
@@ -65,6 +69,7 @@ export default function LeftSidebar({ cursor, setCursor, openCreate, events, tas
                 </button>
               ))}
             </motion.div>
+            </>
           )}
         </AnimatePresence>
       </div>
