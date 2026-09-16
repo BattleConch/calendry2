@@ -167,20 +167,16 @@ function MonthGrid({ month, cursor, view, onSelect, eventDotsByDay, taskDotsByDa
               className="relative flex flex-col items-center justify-start h-9"
               ref={(el) => onCellRef && onCellRef(key, el)}
             >
-              {/* Day-view highlight (single cell) */}
-              {showDayHighlight && isCursor && (
-                <motion.span
-                  layoutId="mini-day-highlight"
-                  transition={{ type: "spring", stiffness: 320, damping: 28 }}
-                  className="absolute top-0 left-1/2 -translate-x-1/2 w-7 h-7 rounded-full bg-clay-700/[0.09] border border-clay-700/[0.18] z-0"
-                />
-              )}
               <button
                 onClick={() => onSelect(d)}
                 className={`relative z-10 h-6 w-6 rounded-full text-[11px] transition-colors
                   ${inMonth ? "text-clay-700" : "text-clay-400"}
                   ${t && !isCursor ? "font-semibold" : ""}
-                  ${isCursor && view !== "week" && view !== "day" ? "bg-clay-700 text-ivory-100" : "hover:bg-ivory-200"}
+                  ${showDayHighlight && isCursor
+                    ? "bg-clay-700/[0.09] border border-clay-700/[0.18]"
+                    : isCursor && view !== "week" && view !== "day"
+                      ? "bg-clay-700 text-ivory-100"
+                      : "hover:bg-ivory-200"}
                 `}
                 data-testid={`mini-day-${key}`}
               >
